@@ -1,0 +1,1905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Echoes of the Void - Diablo III Style Clone (WASD Edition)</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Metamorphous&family=Spectral:ital,wght@0,400;0,700;1,400&display=swap');
+        
+        body {
+            background-color: #050505;
+            color: #d1c4e9;
+            font-family: 'Spectral', serif;
+            user-select: none;
+            overflow: hidden;
+        }
+        h1, h2, h3, .diablo-font {
+            font-family: 'Cinzel', serif;
+        }
+        .gothic-border {
+            border: 2px solid #3a2d24;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.8), 0 5px 15px rgba(0,0,0,0.9);
+            background: linear-gradient(135deg, #140f0d 0%, #0c0807 100%);
+        }
+        /* Custom scrollbars for Dark Fantasy theme */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0d0908;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3e1b10;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #612716;
+        }
+        /* Health and Resource Globes */
+        .globe-container {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            border: 4px solid #4a3c31;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.8), inset 0 0 15px rgba(0, 0, 0, 0.9);
+            background: #110000;
+        }
+        .globe-liquid {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            transition: height 0.2s ease-out;
+        }
+        .health-liquid {
+            background: radial-gradient(circle, #ff1a1a 0%, #800000 70%, #330000 100%);
+            box-shadow: 0 0 15px rgba(255, 0, 0, 0.6);
+        }
+        .resource-liquid {
+            background: radial-gradient(circle, #3b82f6 0%, #1d4ed8 70%, #1e3a8a 100%);
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.6);
+        }
+        /* Item Rarity Text Colors */
+        .rarity-common { color: #e5e7eb; }
+        .rarity-magic { color: #3b82f6; }
+        .rarity-rare { color: #eab308; }
+        .rarity-legendary { color: #f97316; text-shadow: 0 0 8px rgba(249, 115, 22, 0.5); }
+        
+        /* Item Card Border Colors */
+        .border-common { border-color: #4b5563; }
+        .border-magic { border-color: #2563eb; }
+        .border-rare { border-color: #ca8a04; }
+        .border-legendary { border-color: #ea580c; box-shadow: 0 0 10px rgba(234, 88, 12, 0.3); }
+
+        /* Text floating styling */
+        .combat-text {
+            pointer-events: none;
+            position: absolute;
+            font-weight: bold;
+            font-family: 'Cinzel', serif;
+            animation: floatUp 1.2s ease-out forwards;
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(0) scale(0.8); opacity: 0; }
+            15% { transform: translateY(-20px) scale(1.2); opacity: 1; }
+            100% { transform: translateY(-80px) scale(0.9); opacity: 0; }
+        }
+    </style>
+</head>
+<body class="w-screen h-screen relative bg-black flex flex-col justify-between select-none">
+
+    <!-- Sound & Atmosphere Overlay Controls -->
+    <div class="absolute top-4 right-4 z-50 flex items-center gap-3">
+        <button id="toggleSoundBtn" class="bg-stone-900 border border-stone-700 px-3 py-1.5 rounded text-xs text-amber-500 font-bold uppercase hover:bg-stone-800 transition">
+            🔊 Sound: ON
+        </button>
+        <button id="helpBtn" class="bg-stone-900 border border-stone-700 px-3 py-1.5 rounded text-xs text-amber-500 font-bold uppercase hover:bg-stone-800 transition">
+            ℹ️ Controls
+        </button>
+    </div>
+
+    <!-- MAIN GAME SCREEN CONTAINER -->
+    <div id="gameContainer" class="relative flex-grow w-full h-full overflow-hidden flex justify-center items-center">
+        
+        <!-- Welcome / Character Selection Screen -->
+        <div id="characterSelectionScreen" class="absolute inset-0 bg-stone-950 z-40 flex flex-col items-center justify-center p-6 bg-cover bg-center" style="background-image: linear-gradient(rgba(0,0,0,0.85), rgba(0,0,0,0.95)), url('https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&q=80&w=1200');">
+            <div class="text-center max-w-2xl px-4">
+                <h1 class="text-5xl md:text-6xl text-amber-600 font-black tracking-widest mb-2 drop-shadow-[0_5px_5px_rgba(0,0,0,0.8)]">ECHOES OF THE VOID</h1>
+                <p class="text-stone-400 italic text-sm md:text-base mb-8">
+                    "The Archon Malakor has opened the Abyss Gates. Walk the shifting corridors of the Obsidian Spire, harness WASD controls, aim with the mouse, and seal the rift endlessly!"
+                </p>
+                
+                <h2 class="text-xl text-stone-300 mb-4 tracking-wider uppercase">Choose Your Nephalem Class</h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    <!-- Barbarian Card -->
+                    <div id="selectBarbarian" class="gothic-border p-5 rounded cursor-pointer border-stone-700 hover:border-red-600 transition duration-300 transform hover:-translate-y-1 flex flex-col items-center text-center">
+                        <div class="w-16 h-16 rounded-full bg-red-950/50 flex items-center justify-center border border-red-800 mb-3">
+                            <span class="text-3xl">🪓</span>
+                        </div>
+                        <h3 class="text-lg font-bold text-red-500 mb-1">Barbarian</h3>
+                        <p class="text-xs text-stone-400">High survival. Bashes foes to generate Fury, then unleashes a storm of Whirlwinds on Right-Click.</p>
+                    </div>
+
+                    <!-- Wizard Card -->
+                    <div id="selectWizard" class="gothic-border p-5 rounded cursor-pointer border-stone-700 hover:border-blue-500 transition duration-300 transform hover:-translate-y-1 flex flex-col items-center text-center">
+                        <div class="w-16 h-16 rounded-full bg-blue-950/50 flex items-center justify-center border border-blue-800 mb-3">
+                            <span class="text-3xl">⚡</span>
+                        </div>
+                        <h3 class="text-lg font-bold text-blue-400 mb-1">Wizard</h3>
+                        <p class="text-xs text-stone-400">Elemental master. Throws Magic Missiles, channeling powerful continuous Arcane Torrent sweeps.</p>
+                    </div>
+
+                    <!-- Demon Hunter Card -->
+                    <div id="selectDemonHunter" class="gothic-border p-5 rounded cursor-pointer border-stone-700 hover:border-emerald-500 transition duration-300 transform hover:-translate-y-1 flex flex-col items-center text-center">
+                        <div class="w-16 h-16 rounded-full bg-emerald-950/50 flex items-center justify-center border border-emerald-800 mb-3">
+                            <span class="text-3xl">🏹</span>
+                        </div>
+                        <h3 class="text-lg font-bold text-emerald-400 mb-1">Demon Hunter</h3>
+                        <p class="text-xs text-stone-400">Fierce ranger. Accumulates Hatred with arrows to unleash waves of wide Multishots.</p>
+                    </div>
+                </div>
+                
+                <button id="startGameBtn" class="px-8 py-3 bg-gradient-to-r from-amber-800 to-amber-600 hover:from-amber-700 hover:to-amber-500 text-stone-100 font-extrabold text-lg rounded-md tracking-widest shadow-lg transition uppercase duration-150 border border-amber-900 opacity-50 cursor-not-allowed" disabled>
+                    Enter the Obsidian Spire
+                </button>
+            </div>
+        </div>
+
+        <!-- Gameplay Canvas -->
+        <canvas id="gameCanvas" class="absolute inset-0 w-full h-full cursor-none"></canvas>
+        
+        <!-- Game HUD Floating UI Panels -->
+        <!-- CHARACTER PANEL -->
+        <div id="characterPanel" class="hidden absolute top-4 left-4 w-80 max-h-[80%] overflow-y-auto gothic-border rounded p-4 text-stone-200 z-30 flex flex-col gap-4">
+            <div class="flex justify-between items-center border-b border-stone-800 pb-2">
+                <h3 class="text-lg font-bold text-amber-500">Nephalem Stat Sheet</h3>
+                <button id="closeCharBtn" class="text-stone-500 hover:text-stone-300 font-bold">✕</button>
+            </div>
+            
+            <div class="flex flex-col gap-2 text-sm bg-stone-950/50 p-3 rounded border border-stone-900">
+                <div class="flex justify-between"><span class="text-stone-400">Hero:</span> <span id="charClassText" class="font-bold text-amber-400">Class</span></div>
+                <div class="flex justify-between"><span class="text-stone-400">Level:</span> <span id="charLevelText" class="font-bold">1</span></div>
+                <div class="flex justify-between"><span class="text-stone-400">Experience:</span> <span id="charXPText" class="font-bold">0 / 100</span></div>
+            </div>
+
+            <div class="flex flex-col gap-1 text-sm">
+                <h4 class="text-xs text-stone-400 font-bold tracking-widest uppercase border-b border-stone-900 pb-1 mb-1">Core Attributes</h4>
+                <div class="flex justify-between"><span>💪 Strength</span> <span id="statStrength" class="font-mono text-stone-100">0</span></div>
+                <div class="flex justify-between"><span>🎯 Dexterity</span> <span id="statDexterity" class="font-mono text-stone-100">0</span></div>
+                <div class="flex justify-between"><span>🔮 Intelligence</span> <span id="statIntelligence" class="font-mono text-stone-100">0</span></div>
+                <div class="flex justify-between"><span>❤️ Vitality</span> <span id="statVitality" class="font-mono text-stone-100">0</span></div>
+            </div>
+
+            <div class="flex flex-col gap-1 text-sm">
+                <h4 class="text-xs text-stone-400 font-bold tracking-widest uppercase border-b border-stone-900 pb-1 mb-1">Combat Values</h4>
+                <div class="flex justify-between"><span>Health Pool</span> <span id="statMaxHP" class="font-mono text-stone-100">100 / 100</span></div>
+                <div class="flex justify-between"><span>Damage (DPS)</span> <span id="statDamage" class="font-mono text-red-400">10</span></div>
+                <div class="flex justify-between"><span>Armor Reduction</span> <span id="statArmor" class="font-mono text-blue-400">5%</span></div>
+                <div class="flex justify-between"><span>Critical Chance</span> <span id="statCritChance" class="font-mono text-yellow-500">5.0%</span></div>
+                <div class="flex justify-between"><span>Critical Damage</span> <span id="statCritDamage" class="font-mono text-yellow-600">150%</span></div>
+            </div>
+            
+            <div class="text-[10px] text-stone-500 text-center italic mt-2">
+                "Weapons and armors modify core stats directly. Slay on!"
+            </div>
+        </div>
+
+        <!-- INVENTORY PANEL -->
+        <div id="inventoryPanel" class="hidden absolute top-4 right-4 w-96 max-h-[80%] overflow-y-auto gothic-border rounded p-4 text-stone-200 z-30 flex flex-col gap-4">
+            <div class="flex justify-between items-center border-b border-stone-800 pb-2">
+                <h3 class="text-lg font-bold text-amber-500">Inventory & Gear</h3>
+                <button id="closeInvBtn" class="text-stone-500 hover:text-stone-300 font-bold">✕</button>
+            </div>
+            
+            <!-- Equipped Gear Section -->
+            <div class="grid grid-cols-3 gap-2 bg-stone-950/80 p-3 rounded border border-stone-900 justify-items-center">
+                <div class="col-span-3 text-xs text-stone-400 tracking-wider uppercase mb-1">Equipped Gear</div>
+                
+                <!-- Helmet Slot -->
+                <div></div>
+                <div id="slot-helmet" class="w-16 h-16 border-2 border-stone-800 rounded bg-stone-900/50 flex flex-col items-center justify-center cursor-pointer relative hover:border-stone-500 transition">
+                    <span class="text-stone-600 text-xs uppercase scale-75">Helmet</span>
+                </div>
+                <div></div>
+
+                <!-- Weapon, Chest, Gloves -->
+                <div id="slot-weapon" class="w-16 h-16 border-2 border-stone-800 rounded bg-stone-900/50 flex flex-col items-center justify-center cursor-pointer relative hover:border-stone-500 transition">
+                    <span class="text-stone-600 text-xs uppercase scale-75">Weapon</span>
+                </div>
+                <div id="slot-chest" class="w-16 h-16 border-2 border-stone-800 rounded bg-stone-900/50 flex flex-col items-center justify-center cursor-pointer relative hover:border-stone-500 transition">
+                    <span class="text-stone-600 text-xs uppercase scale-75">Armor</span>
+                </div>
+                <div id="slot-gloves" class="w-16 h-16 border-2 border-stone-800 rounded bg-stone-900/50 flex flex-col items-center justify-center cursor-pointer relative hover:border-stone-500 transition">
+                    <span class="text-stone-600 text-xs uppercase scale-75">Gloves</span>
+                </div>
+
+                <!-- Ring, Boots -->
+                <div id="slot-ring" class="w-16 h-16 border-2 border-stone-800 rounded bg-stone-900/50 flex flex-col items-center justify-center cursor-pointer relative hover:border-stone-500 transition">
+                    <span class="text-stone-600 text-xs uppercase scale-75">Ring</span>
+                </div>
+                <div id="slot-boots" class="w-16 h-16 border-2 border-stone-800 rounded bg-stone-900/50 flex flex-col items-center justify-center cursor-pointer relative hover:border-stone-500 transition">
+                    <span class="text-stone-600 text-xs uppercase scale-75">Boots</span>
+                </div>
+                <div></div>
+            </div>
+
+            <!-- Backpack Items (Grid) -->
+            <div class="flex flex-col gap-2">
+                <div class="flex justify-between items-center">
+                    <span class="text-xs text-stone-400 tracking-wider uppercase">Loot Bag</span>
+                    <button id="salvageAllBtn" class="text-[10px] bg-red-950/40 hover:bg-red-900/60 text-red-400 border border-red-900 px-2 py-0.5 rounded uppercase">Salvage All Magic/Commons</button>
+                </div>
+                <div id="backpackGrid" class="grid grid-cols-4 gap-2 bg-stone-950/50 p-2 rounded border border-stone-900 min-h-[160px] max-h-[220px] overflow-y-auto">
+                    <!-- Dynamic slots inside inventory -->
+                </div>
+            </div>
+            
+            <div class="text-[10px] text-stone-500 text-center italic border-t border-stone-900 pt-2">
+                "Left-click item to Equip. Right-click to Salvage for instant gold."
+            </div>
+        </div>
+
+        <!-- ZONE & RIFT STATUS -->
+        <div class="absolute top-4 left-1/2 -translate-x-1/2 bg-stone-950/80 px-4 py-2 rounded-full border border-stone-800/80 flex items-center gap-6 z-20 text-xs tracking-wider uppercase font-semibold text-stone-300">
+            <div>Zone: <span id="stageName" class="text-amber-500">Catacombs Level 1</span></div>
+            <div class="w-[1px] h-4 bg-stone-800"></div>
+            <div>Enemies Slain: <span id="mobsSlain" class="text-red-500">0 / 0</span></div>
+            <div id="portalIndicator" class="hidden text-emerald-400 font-extrabold animate-pulse">🌌 Portal Active!</div>
+        </div>
+
+        <!-- RULES MODAL -->
+        <div id="helpModal" class="hidden absolute inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+            <div class="gothic-border p-6 rounded max-w-lg w-full text-stone-300 flex flex-col gap-4">
+                <h3 class="text-xl font-bold text-amber-500 text-center">Obsidian Spire Protocols</h3>
+                <div class="text-sm flex flex-col gap-2 max-h-96 overflow-y-auto pr-2">
+                    <p class="text-amber-600/90 font-bold mb-1">🎮 WASD Action RPG controls:</p>
+                    <ul class="list-disc pl-5 space-y-1 text-xs">
+                        <li><strong>[W, A, S, D] Keys:</strong> Navigate the Nephalem hero fluidly through corridors.</li>
+                        <li><strong>Mouse Left-Click:</strong> Hold or Click to fire your Primary generator skill directly towards the aimed cursor.</li>
+                        <li><strong>Mouse Right-Click:</strong> Fire your powerful secondary focus spending skill.</li>
+                        <li><strong>Keyboard Keys [1] to [4]:</strong> Activate specialized abilities:
+                            <br><span class="text-stone-400">1: Defense/Survival Skill (Shield/Nova/Vault)</span>
+                            <br><span class="text-stone-400">2: Utility/Mobility Skill (Leap/Teleport/Sentry)</span>
+                            <br><span class="text-stone-400">3: Ultimate Buff (Berserker/Archon/Vengeance)</span>
+                            <br><span class="text-stone-400">4: Quick Healing Potion (Recharges every 30s)</span>
+                        </li>
+                        <li><strong>Vacuum Loots:</strong> Walk near dropped swords, helms, and rings on the ground to automatically vacuum them up!</li>
+                        <li><strong>Chests:</strong> Walk near chests and left-click directly on them to break lock and claim loot.</li>
+                        <li><strong>Key [I] and [C]:</strong> Quickly toggle your equipment bags and attributes.</li>
+                    </ul>
+                </div>
+                <button id="closeHelpBtn" class="mt-4 px-4 py-2 bg-stone-800 hover:bg-stone-700 text-amber-500 font-bold rounded uppercase">Enter Portal</button>
+            </div>
+        </div>
+
+        <!-- DEFEAT / RESPAWN PANEL -->
+        <div id="deathModal" class="hidden absolute inset-0 bg-red-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="gothic-border p-8 rounded max-w-md w-full text-center flex flex-col items-center gap-4">
+                <h2 class="text-4xl font-extrabold text-red-600 tracking-wider">DEATH ACCEPTS ALL</h2>
+                <p class="text-stone-300 text-sm italic">"The dark rifts claim another fallen hero..."</p>
+                <div class="w-full bg-stone-900/80 p-3 rounded border border-stone-800 text-xs text-stone-400 flex flex-col gap-1.5 mt-2">
+                    <div>Final Level Reached: <span id="deathLevel" class="text-amber-500 font-bold font-mono">1</span></div>
+                    <div>Floor Reached: <span id="deathFloor" class="text-red-400 font-bold font-mono">1</span></div>
+                </div>
+                <button id="respawnBtn" class="mt-4 px-6 py-2.5 bg-gradient-to-r from-red-800 to-red-600 hover:from-red-700 hover:to-red-500 text-stone-100 font-extrabold rounded uppercase tracking-wider transition">Return to Life</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- HUD BOTTOM ACTION BAR -->
+    <div id="hudActionBar" class="w-full bg-stone-950 border-t-2 border-[#2b211a] py-1.5 px-4 relative flex items-center justify-between z-30 shadow-[0_-5px_25px_rgba(0,0,0,0.9)] select-none">
+        <!-- Experience Bar Overlay -->
+        <div class="absolute top-0 left-0 right-0 h-1 bg-stone-900">
+            <div id="xpProgressBar" class="h-full bg-gradient-to-r from-indigo-800 via-purple-600 to-indigo-500 shadow-[0_0_10px_rgba(139,92,246,0.6)]" style="width: 0%"></div>
+        </div>
+
+        <!-- Health Globe Component (Left) -->
+        <div class="flex items-center gap-3">
+            <div class="globe-container">
+                <div id="healthGlobe" class="globe-liquid health-liquid" style="height: 100%;"></div>
+                <!-- Globe Overlay Text -->
+                <div class="absolute inset-0 flex items-center justify-center font-bold font-mono text-sm text-stone-100 drop-shadow-[0_2px_2px_rgba(0,0,0,0.9)]" id="hudHealthText">100 / 100</div>
+            </div>
+            <!-- Toggle Panels buttons -->
+            <div class="flex flex-col gap-1">
+                <button id="toggleCharBtn" class="px-3 py-1.5 bg-stone-900 border border-stone-700 rounded text-xs hover:bg-stone-800 text-stone-300 font-bold uppercase transition">Hero (C)</button>
+                <div class="text-[10px] text-stone-500 text-center">Stats</div>
+            </div>
+        </div>
+
+        <!-- Middle Quick Cast Slot / Hotkey Actions -->
+        <div class="flex items-end gap-3 pb-1">
+            <!-- Attack Slots -->
+            <div class="flex gap-1">
+                <!-- Skill 1 -->
+                <div class="flex flex-col items-center">
+                    <div id="slot-skill1" class="w-12 h-12 md:w-14 md:h-14 bg-stone-900 border-2 border-stone-700 rounded flex flex-col items-center justify-center relative shadow-lg cursor-pointer">
+                        <span id="skill1-icon" class="text-2xl">🛡️</span>
+                        <div class="absolute bottom-0 right-1 text-[10px] text-stone-400 font-bold">1</div>
+                        <div id="cooldown-skill1" class="absolute inset-0 bg-black/75 rounded flex items-center justify-center text-red-500 font-mono text-xs font-bold hidden">0.0s</div>
+                    </div>
+                    <span id="skill1-name" class="text-[10px] text-stone-400 truncate w-14 text-center mt-1">Skill 1</span>
+                </div>
+                <!-- Skill 2 -->
+                <div class="flex flex-col items-center">
+                    <div id="slot-skill2" class="w-12 h-12 md:w-14 md:h-14 bg-stone-900 border-2 border-stone-700 rounded flex flex-col items-center justify-center relative shadow-lg cursor-pointer">
+                        <span id="skill2-icon" class="text-2xl">⚡</span>
+                        <div class="absolute bottom-0 right-1 text-[10px] text-stone-400 font-bold">2</div>
+                        <div id="cooldown-skill2" class="absolute inset-0 bg-black/75 rounded flex items-center justify-center text-red-500 font-mono text-xs font-bold hidden">0.0s</div>
+                    </div>
+                    <span id="skill2-name" class="text-[10px] text-stone-400 truncate w-14 text-center mt-1">Skill 2</span>
+                </div>
+                <!-- Skill 3 -->
+                <div class="flex flex-col items-center">
+                    <div id="slot-skill3" class="w-12 h-12 md:w-14 md:h-14 bg-stone-900 border-2 border-stone-700 rounded flex flex-col items-center justify-center relative shadow-lg cursor-pointer">
+                        <span id="skill3-icon" class="text-2xl">🔥</span>
+                        <div class="absolute bottom-0 right-1 text-[10px] text-stone-400 font-bold">3</div>
+                        <div id="cooldown-skill3" class="absolute inset-0 bg-black/75 rounded flex items-center justify-center text-red-500 font-mono text-xs font-bold hidden">0.0s</div>
+                    </div>
+                    <span id="skill3-name" class="text-[10px] text-stone-400 truncate w-14 text-center mt-1">Skill 3</span>
+                </div>
+                <!-- Skill 4 (Potion) -->
+                <div class="flex flex-col items-center">
+                    <div id="slot-skill4" class="w-12 h-12 md:w-14 md:h-14 bg-stone-900 border-2 border-stone-700 rounded flex flex-col items-center justify-center relative shadow-lg cursor-pointer">
+                        <span class="text-2xl">🧪</span>
+                        <div class="absolute bottom-0 right-1 text-[10px] text-stone-400 font-bold">4</div>
+                        <div id="cooldown-skill4" class="absolute inset-0 bg-black/75 rounded flex items-center justify-center text-red-500 font-mono text-xs font-bold hidden">0s</div>
+                    </div>
+                    <span class="text-[10px] text-stone-400 truncate w-14 text-center mt-1">Potion</span>
+                </div>
+            </div>
+
+            <!-- Vertical Divider -->
+            <div class="w-[2px] h-14 bg-stone-800 mx-1"></div>
+
+            <!-- Mouse Left/Right Click Indicators -->
+            <div class="flex gap-1">
+                <!-- Left Click -->
+                <div class="flex flex-col items-center">
+                    <div class="w-12 h-12 md:w-14 md:h-14 bg-stone-950 border-2 border-stone-700 rounded flex flex-col items-center justify-center relative shadow-lg">
+                        <span id="skillLMB-icon" class="text-2xl">⚔️</span>
+                        <div class="absolute bottom-0 right-1 text-[9px] text-stone-400 uppercase font-bold">L-Click</div>
+                    </div>
+                    <span id="skillLMB-name" class="text-[10px] text-stone-400 truncate w-14 text-center mt-1">Primary</span>
+                </div>
+                <!-- Right Click -->
+                <div class="flex flex-col items-center">
+                    <div class="w-12 h-12 md:w-14 md:h-14 bg-stone-950 border-2 border-stone-700 rounded flex flex-col items-center justify-center relative shadow-lg">
+                        <span id="skillRMB-icon" class="text-2xl">💫</span>
+                        <div class="absolute bottom-0 right-1 text-[9px] text-stone-400 uppercase font-bold">R-Click</div>
+                    </div>
+                    <span id="skillRMB-name" class="text-[10px] text-stone-400 truncate w-14 text-center mt-1">Spender</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Resource Globe Component (Right) -->
+        <div class="flex items-center gap-3">
+            <div class="flex flex-col gap-1">
+                <button id="toggleInvBtn" class="px-3 py-1.5 bg-stone-900 border border-stone-700 rounded text-xs hover:bg-stone-800 text-stone-300 font-bold uppercase transition">Gear (I)</button>
+                <div class="text-[10px] text-stone-500 text-center">Bags</div>
+            </div>
+            <div class="globe-container">
+                <div id="resourceGlobe" class="globe-liquid resource-liquid" style="height: 100%;"></div>
+                <!-- Globe Overlay Text -->
+                <div class="absolute inset-0 flex items-center justify-center font-bold font-mono text-sm text-stone-100 drop-shadow-[0_2px_2px_rgba(0,0,0,0.9)]" id="hudResourceText">100 / 100</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT INCLUSION & ARPG ENGINE LOGIC -->
+    <script>
+        class SoundSynth {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            }
+            playHit() {
+                if (!this.enabled || !this.ctx) return;
+                this.init();
+                let osc = this.ctx.createOscillator();
+                let gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(140, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(30, this.ctx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.16);
+            }
+            playSpell() {
+                if (!this.enabled || !this.ctx) return;
+                this.init();
+                let osc = this.ctx.createOscillator();
+                let gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(400, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(800, this.ctx.currentTime + 0.25);
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.25);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.26);
+            }
+            playLevelUp() {
+                if (!this.enabled || !this.ctx) return;
+                this.init();
+                let now = this.ctx.currentTime;
+                [261.63, 329.63, 392.00, 523.25].forEach((freq, idx) => {
+                    let osc = this.ctx.createOscillator();
+                    let gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.1);
+                    gain.gain.setValueAtTime(0.1, now + idx * 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.1 + 0.3);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.1);
+                    osc.stop(now + idx * 0.1 + 0.35);
+                });
+            }
+            playLoot() {
+                if (!this.enabled || !this.ctx) return;
+                this.init();
+                let osc = this.ctx.createOscillator();
+                let gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1320, this.ctx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.16);
+            }
+        }
+        const sfx = new SoundSynth();
+
+        const toggleSoundBtn = document.getElementById('toggleSoundBtn');
+        toggleSoundBtn.addEventListener('click', () => {
+            sfx.init();
+            sfx.enabled = !sfx.enabled;
+            toggleSoundBtn.innerText = sfx.enabled ? "🔊 Sound: ON" : "🔇 Sound: OFF";
+        });
+
+        const game = {
+            classSelected: null,
+            started: false,
+            level: 1,
+            xp: 0,
+            xpNeeded: 100,
+            gold: 0,
+            stage: 1,
+            enemiesSlain: 0,
+            enemiesNeeded: 8,
+            portalOpen: false,
+            portalX: 0,
+            portalY: 0,
+            
+            // Player properties
+            hp: 100,
+            maxHp: 100,
+            resource: 100,
+            maxResource: 100,
+            strength: 10,
+            dexterity: 10,
+            intelligence: 10,
+            vitality: 10,
+            
+            playerX: 400,
+            playerY: 300,
+            playerRadius: 16,
+            playerSpeed: 4.5,
+
+            // Active Game object storage
+            monsters: [],
+            projectiles: [],
+            droppedItems: [],
+            decorations: [],
+            chests: [],
+            floatingTexts: [],
+            
+            // Equipment details
+            equipped: {
+                helmet: null,
+                chest: null,
+                gloves: null,
+                boots: null,
+                ring: null,
+                weapon: null
+            },
+            backpack: [],
+            maxBackpackSlots: 16,
+
+            keysPressed: {
+                w: false,
+                a: false,
+                s: false,
+                d: false
+            },
+
+            // Skill stats
+            cooldowns: {
+                skill1: 0,
+                skill2: 0,
+                skill3: 0,
+                skill4: 0
+            }
+        };
+
+        const CLASS_ARCHETYPES = {
+            Barbarian: {
+                primaryStat: "strength",
+                baseDamage: 12,
+                maxHp: 140,
+                resourceName: "Fury",
+                skills: {
+                    lmb: { name: "Bash", desc: "Heavy physical blow.", icon: "🪓", damageMult: 1.5, type: "generator", cost: -15 },
+                    rmb: { name: "Whirlwind", desc: "Rapid spins slicing surrounding enemies.", icon: "🌪️", damageMult: 0.9, type: "spender", cost: 20 },
+                    skill1: { name: "Ground Stomp", desc: "Stun surrounding enemies.", icon: "👣", damageMult: 0.5, cooldown: 6000, type: "defensive" },
+                    skill2: { name: "Leap", desc: "Leap directly to point, dealing heavy slam damage.", icon: "🦘", damageMult: 1.8, cooldown: 10000, type: "utility" },
+                    skill3: { name: "Wrath of Berserker", desc: "Massive damage & speed bonus.", icon: "😡", cooldown: 25000, type: "ultimate" }
+                }
+            },
+            Wizard: {
+                primaryStat: "intelligence",
+                baseDamage: 10,
+                maxHp: 90,
+                resourceName: "Arcane Power",
+                skills: {
+                    lmb: { name: "Magic Missile", desc: "Fires localized energy orbs.", icon: "⚡", damageMult: 1.2, type: "generator", cost: -10 },
+                    rmb: { name: "Arcane Torrent", desc: "Rains magical barrage.", icon: "☄️", damageMult: 1.6, type: "spender", cost: 25 },
+                    skill1: { name: "Frost Nova", desc: "Freezes surrounding monsters instantly.", icon: "❄️", damageMult: 0.4, cooldown: 8000, type: "defensive" },
+                    skill2: { name: "Teleport", desc: "Instantly blink forward to target.", icon: "🌀", damageMult: 0.0, cooldown: 5000, type: "utility" },
+                    skill3: { name: "Archon", desc: "Summons concentrated beams of power.", icon: "🌌", cooldown: 20000, type: "ultimate" }
+                }
+            },
+            DemonHunter: {
+                primaryStat: "dexterity",
+                baseDamage: 11,
+                maxHp: 100,
+                resourceName: "Hatred",
+                skills: {
+                    lmb: { name: "Hungering Arrow", desc: "Seeks and strikes targets.", icon: "🏹", damageMult: 1.1, type: "generator", cost: -12 },
+                    rmb: { name: "Multishot", desc: "Spray a cone of deadly projectiles.", icon: "✴️", damageMult: 1.4, type: "spender", cost: 30 },
+                    skill1: { name: "Vault", desc: "Flip rapidly away from danger.", icon: "💨", damageMult: 0.0, cooldown: 3000, type: "defensive" },
+                    skill2: { name: "Sentry", desc: "Deploys defensive fire turrets.", icon: "🗼", damageMult: 0.5, cooldown: 12000, type: "utility" },
+                    skill3: { name: "Vengeance", desc: "Fires missiles continuously.", icon: "🎯", cooldown: 24000, type: "ultimate" }
+                }
+            }
+        };
+
+        const ITEM_SLOTS = ["helmet", "chest", "gloves", "boots", "ring", "weapon"];
+        const STAT_NAMES = ["strength", "dexterity", "intelligence", "vitality", "critChance", "critDamage", "armor"];
+        const ITEM_RARITIES = [
+            { name: "Common", color: "rarity-common", hex: "#e5e7eb", weight: 60, statMultiplier: 1.0 },
+            { name: "Magic", color: "rarity-magic", hex: "#3b82f6", weight: 25, statMultiplier: 1.5 },
+            { name: "Rare", color: "rarity-rare", hex: "#eab308", weight: 12, statMultiplier: 2.2 },
+            { name: "Legendary", color: "rarity-legendary", hex: "#f97316", weight: 3, statMultiplier: 3.5 }
+        ];
+
+        const LEGENDARY_NAMES = {
+            weapon: ["Grandfather Claymore", "Doombringer", "Azurewrath", "Windforce Bow", "Chantodo's Wand"],
+            helmet: ["Mempo of Twilight", "Andariel's Visage", "Leoric's Crown", "Storm Crow"],
+            chest: ["Tyrael's Might", "Cindercoat", "Tal Rasha's Relic", "Goldskin Mail"],
+            gloves: ["Tasker and Theo", "Magefist Vambraces", "Frostburn Grips"],
+            boots: ["Ice Climbers", "Fire Walkers", "Lut Socks"],
+            ring: ["Stone of Jordan", "Ring of Royal Grandeur", "Unity Loop"]
+        };
+
+        const TILE_SIZE = 64;
+        let mapWidth = 35; 
+        let mapHeight = 35; 
+        let mapGrid = []; 
+
+        function generateProceduralMap() {
+            mapGrid = [];
+            for (let y = 0; y < mapHeight; y++) {
+                mapGrid.push(new Array(mapWidth).fill(0));
+            }
+
+            const rooms = [];
+            const minSize = 4;
+            const maxSize = 8;
+            const roomCount = 8 + game.stage;
+
+            for (let i = 0; i < roomCount; i++) {
+                let rw = Math.floor(Math.random() * (maxSize - minSize + 1)) + minSize;
+                let rh = Math.floor(Math.random() * (maxSize - minSize + 1)) + minSize;
+                let rx = Math.floor(Math.random() * (mapWidth - rw - 4)) + 2;
+                let ry = Math.floor(Math.random() * (mapHeight - rh - 4)) + 2;
+
+                for (let y = ry; y < ry + rh; y++) {
+                    for (let x = rx; x < rx + rw; x++) {
+                        mapGrid[y][x] = 1; 
+                    }
+                }
+                rooms.push({ x: rx + Math.floor(rw / 2), y: ry + Math.floor(rh / 2), rx, ry, rw, rh });
+            }
+
+            for (let i = 0; i < rooms.length - 1; i++) {
+                let start = rooms[i];
+                let end = rooms[i + 1];
+
+                let curX = start.x;
+                let curY = start.y;
+
+                while (curX !== end.x) {
+                    mapGrid[curY][curX] = 1;
+                    curX += Math.sign(end.x - curX);
+                }
+                while (curY !== end.y) {
+                    mapGrid[curY][curX] = 1;
+                    curY += Math.sign(end.y - curY);
+                }
+            }
+
+            for (let y = 1; y < mapHeight - 1; y++) {
+                for (let x = 1; x < mapWidth - 1; x++) {
+                    if (mapGrid[y][x] === 0) {
+                        if (mapGrid[y - 1][x] === 1 || mapGrid[y + 1][x] === 1 || 
+                            mapGrid[y][x - 1] === 1 || mapGrid[y][x + 1] === 1 ||
+                            mapGrid[y - 1][x - 1] === 1 || mapGrid[y - 1][x + 1] === 1 ||
+                            mapGrid[y + 1][x - 1] === 1 || mapGrid[y + 1][x + 1] === 1) {
+                            mapGrid[y][x] = 2; 
+                        }
+                    }
+                }
+            }
+
+            let firstRoom = rooms[0];
+            game.playerX = firstRoom.x * TILE_SIZE + TILE_SIZE / 2;
+            game.playerY = firstRoom.y * TILE_SIZE + TILE_SIZE / 2;
+
+            game.monsters = [];
+            game.projectiles = [];
+            game.droppedItems = [];
+            game.decorations = [];
+            game.chests = [];
+            game.portalOpen = false;
+
+            for (let i = 1; i < rooms.length; i++) {
+                if (Math.random() < 0.6) {
+                    game.chests.push({
+                        x: rooms[i].x * TILE_SIZE,
+                        y: rooms[i].y * TILE_SIZE,
+                        opened: false,
+                        radius: 18
+                    });
+                }
+            }
+
+            const spawnCount = 15 + game.stage * 3;
+            game.enemiesNeeded = Math.floor(spawnCount * 0.7);
+            game.enemiesSlain = 0;
+            document.getElementById('mobsSlain').innerText = `0 / ${game.enemiesNeeded}`;
+
+            for (let i = 0; i < spawnCount; i++) {
+                let roomIdx = Math.floor(Math.random() * (rooms.length - 1)) + 1;
+                let room = rooms[roomIdx];
+                let mx = (room.rx + Math.floor(Math.random() * room.rw)) * TILE_SIZE + TILE_SIZE / 2;
+                let my = (room.ry + Math.floor(Math.random() * room.rh)) * TILE_SIZE + TILE_SIZE / 2;
+
+                let rank = "Normal";
+                let size = 15;
+                let maxHp = 40 + (game.stage * 15);
+                let damage = 4 + (game.stage * 1.5);
+                let color = "#e74c3c";
+                let name = "Void Thrall";
+
+                if (i === spawnCount - 1) {
+                    rank = "Boss";
+                    size = 28;
+                    maxHp = 250 + (game.stage * 90);
+                    damage = 10 + (game.stage * 4);
+                    color = "#9b59b6";
+                    name = `Malakor's Lieutenant (Boss)`;
+                } else if (Math.random() < 0.15) {
+                    rank = "Elite";
+                    size = 20;
+                    maxHp = 100 + (game.stage * 40);
+                    damage = 7 + (game.stage * 2.5);
+                    color = "#3498db";
+                    name = "Vile Aberration (Elite)";
+                }
+
+                game.monsters.push({
+                    x: mx,
+                    y: my,
+                    radius: size,
+                    rank: rank,
+                    name: name,
+                    color: color,
+                    hp: maxHp,
+                    maxHp: maxHp,
+                    damage: damage,
+                    speed: 1.5 + Math.random() * 1.2,
+                    frozenTimer: 0,
+                    lastAttackTime: 0
+                });
+            }
+
+            game.portalX = game.playerX - 60;
+            game.portalY = game.playerY - 60;
+
+            for (let i = 0; i < 50; i++) {
+                let rx = Math.floor(Math.random() * mapWidth);
+                let ry = Math.floor(Math.random() * mapHeight);
+                if (mapGrid[ry][rx] === 1) {
+                    game.decorations.push({
+                        x: rx * TILE_SIZE + Math.random() * TILE_SIZE,
+                        y: ry * TILE_SIZE + Math.random() * TILE_SIZE,
+                        type: Math.random() > 0.5 ? "bones" : "rubble"
+                    });
+                }
+            }
+        }
+
+        function isWalkable(x, y) {
+            let tx = Math.floor(x / TILE_SIZE);
+            let ty = Math.floor(y / TILE_SIZE);
+            if (tx < 0 || tx >= mapWidth || ty < 0 || ty >= mapHeight) return false;
+            return mapGrid[ty][tx] === 1;
+        }
+
+        function generateRandomItem(stage) {
+            let roll = Math.random() * 100;
+            let rarity = ITEM_RARITIES[0];
+            let cumulativeWeight = 0;
+            for (let r of ITEM_RARITIES) {
+                cumulativeWeight += r.weight;
+                if (roll <= cumulativeWeight) {
+                    rarity = r;
+                    break;
+                }
+            }
+
+            let slot = ITEM_SLOTS[Math.floor(Math.random() * ITEM_SLOTS.length)];
+            let name = "";
+            if (rarity.name === "Legendary") {
+                let pool = LEGENDARY_NAMES[slot];
+                name = pool[Math.floor(Math.random() * pool.length)];
+            } else {
+                let slotTitle = slot.charAt(0).toUpperCase() + slot.slice(1);
+                name = `${rarity.name} ${slotTitle} of Deep`;
+            }
+
+            let stats = {};
+            let rollsCount = rarity.name === "Common" ? 1 : rarity.name === "Magic" ? 2 : rarity.name === "Rare" ? 3 : 4;
+            
+            let score = Math.floor((3 + stage * 2) * rarity.statMultiplier);
+            if (slot === "weapon") {
+                stats.damage = score;
+            } else {
+                stats.armor = score;
+            }
+
+            let chosenStats = STAT_NAMES.sort(() => 0.5 - Math.random()).slice(0, rollsCount);
+            for (let st of chosenStats) {
+                let amount = Math.floor((2 + stage * 1.5) * rarity.statMultiplier);
+                if (st === "critChance") amount = parseFloat((Math.random() * 4 * rarity.statMultiplier).toFixed(1));
+                if (st === "critDamage") amount = Math.floor(Math.random() * 20 * rarity.statMultiplier) + 10;
+                stats[st] = amount;
+            }
+
+            return {
+                id: crypto.randomUUID(),
+                name,
+                slot,
+                rarity,
+                stats
+            };
+        }
+
+        function recalculatePlayerStats() {
+            let archetype = CLASS_ARCHETYPES[game.classSelected];
+            if (!archetype) return;
+
+            game.maxHp = archetype.maxHp + (game.level * 18) + (game.vitality * 12);
+            game.hp = Math.min(game.hp, game.maxHp);
+
+            let bonusStats = {
+                strength: 10 + (game.classSelected === "Barbarian" ? game.level * 4 : game.level * 1.5),
+                dexterity: 10 + (game.classSelected === "DemonHunter" ? game.level * 4 : game.level * 1.5),
+                intelligence: 10 + (game.classSelected === "Wizard" ? game.level * 4 : game.level * 1.5),
+                vitality: 10 + game.level * 3,
+                critChance: 5.0,
+                critDamage: 150,
+                armor: 5,
+                damageBonus: 0
+            };
+
+            for (let slot of ITEM_SLOTS) {
+                let item = game.equipped[slot];
+                if (item) {
+                    for (let key in item.stats) {
+                        if (key === "damage") {
+                            bonusStats.damageBonus += item.stats[key];
+                        } else if (key === "armor") {
+                            bonusStats.armor += item.stats[key];
+                        } else {
+                            bonusStats[key] += item.stats[key];
+                        }
+                    }
+                }
+            }
+
+            game.strength = Math.floor(bonusStats.strength);
+            game.dexterity = Math.floor(bonusStats.dexterity);
+            game.intelligence = Math.floor(bonusStats.intelligence);
+            game.vitality = Math.floor(bonusStats.vitality);
+
+            let primValue = game[archetype.primaryStat];
+            game.damage = Math.floor((archetype.baseDamage + (game.level * 3.5) + bonusStats.damageBonus) * (1 + primValue / 100));
+            game.armorReduction = Math.min(0.75, (bonusStats.armor) / (bonusStats.armor + 150)); 
+            game.critChance = Math.min(65, bonusStats.critChance);
+            game.critDamage = bonusStats.critDamage;
+
+            document.getElementById('charClassText').innerText = game.classSelected;
+            document.getElementById('charLevelText').innerText = game.level;
+            document.getElementById('charXPText').innerText = `${game.xp} / ${game.xpNeeded}`;
+            document.getElementById('statStrength').innerText = game.strength;
+            document.getElementById('statDexterity').innerText = game.dexterity;
+            document.getElementById('statIntelligence').innerText = game.intelligence;
+            document.getElementById('statVitality').innerText = game.vitality;
+            document.getElementById('statMaxHP').innerText = `${Math.floor(game.hp)} / ${game.maxHp}`;
+            document.getElementById('statDamage').innerText = game.damage;
+            document.getElementById('statArmor').innerText = `${Math.floor(game.armorReduction * 100)}%`;
+            document.getElementById('statCritChance').innerText = `${game.critChance.toFixed(1)}%`;
+            document.getElementById('statCritDamage').innerText = `${game.critDamage}%`;
+
+            document.getElementById('hudHealthText').innerText = `${Math.floor(game.hp)} / ${game.maxHp}`;
+            document.getElementById('healthGlobe').style.height = `${(game.hp / game.maxHp) * 100}%`;
+            document.getElementById('hudResourceText').innerText = `${Math.floor(game.resource)} / ${game.maxResource}`;
+            document.getElementById('resourceGlobe').style.height = `${(game.resource / game.maxResource) * 100}%`;
+        }
+
+        function refreshInventoryDOM() {
+            for (let slot of ITEM_SLOTS) {
+                let eqEl = document.getElementById(`slot-${slot}`);
+                let item = game.equipped[slot];
+                if (item) {
+                    eqEl.className = `w-16 h-16 border-2 rounded bg-stone-950 flex flex-col items-center justify-center cursor-pointer relative transition border-${item.rarity.name.toLowerCase()}`;
+                    eqEl.innerHTML = `
+                        <span class="text-2xl">${getItemIcon(item.slot)}</span>
+                        <div class="absolute inset-0 hover:bg-stone-100/10 transition"></div>
+                    `;
+                } else {
+                    eqEl.className = `w-16 h-16 border-2 border-stone-800 rounded bg-stone-900/50 flex flex-col items-center justify-center cursor-pointer relative hover:border-stone-500 transition`;
+                    eqEl.innerHTML = `<span class="text-stone-600 text-[10px] uppercase scale-75">${slot}</span>`;
+                }
+            }
+
+            let packGrid = document.getElementById('backpackGrid');
+            packGrid.innerHTML = "";
+            for (let i = 0; i < game.maxBackpackSlots; i++) {
+                let item = game.backpack[i];
+                let cell = document.createElement('div');
+                if (item) {
+                    cell.className = `w-14 h-14 md:w-16 md:h-16 border-2 rounded bg-stone-950 flex flex-col items-center justify-center relative cursor-pointer hover:scale-105 transition border-${item.rarity.name.toLowerCase()}`;
+                    cell.innerHTML = `
+                        <span class="text-2xl">${getItemIcon(item.slot)}</span>
+                        <div class="absolute inset-0 bg-transparent" title="${item.name}\nSlot: ${item.slot.toUpperCase()}\nRarity: ${item.rarity.name}\n${getItemStatsString(item)}"></div>
+                    `;
+                    cell.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        equipItem(item);
+                    });
+                    cell.addEventListener('contextmenu', (e) => {
+                        e.preventDefault();
+                        salvageItem(item);
+                    });
+                } else {
+                    cell.className = "w-14 h-14 md:w-16 md:h-16 border border-stone-900 rounded bg-stone-950/20";
+                }
+                packGrid.appendChild(cell);
+            }
+        }
+
+        function getItemIcon(slot) {
+            switch(slot) {
+                case "weapon": return "⚔️";
+                case "helmet": return "🪖";
+                case "chest": return "👕";
+                case "gloves": return "🧤";
+                case "boots": return "🥾";
+                case "ring": return "💍";
+                default: return "📦";
+            }
+        }
+
+        function getItemStatsString(item) {
+            let arr = [];
+            for (let k in item.stats) {
+                arr.push(`${k.toUpperCase()}: +${item.stats[k]}`);
+            }
+            return arr.join("\n");
+        }
+
+        function equipItem(item) {
+            let slot = item.slot;
+            let currentEquipped = game.equipped[slot];
+            
+            game.equipped[slot] = item;
+            game.backpack = game.backpack.filter(it => it.id !== item.id);
+            if (currentEquipped) {
+                game.backpack.push(currentEquipped);
+            }
+            sfx.playLoot();
+            createFloatingText(game.playerX, game.playerY, "Equipped", "#58d68d");
+            recalculatePlayerStats();
+            refreshInventoryDOM();
+        }
+
+        function unequipSlot(slot) {
+            let item = game.equipped[slot];
+            if (!item) return;
+            if (game.backpack.length < game.maxBackpackSlots) {
+                game.equipped[slot] = null;
+                game.backpack.push(item);
+                sfx.playLoot();
+                recalculatePlayerStats();
+                refreshInventoryDOM();
+            } else {
+                createFloatingText(game.playerX, game.playerY, "Inventory Full!", "#e74c3c");
+            }
+        }
+
+        ITEM_SLOTS.forEach(slot => {
+            document.getElementById(`slot-${slot}`).addEventListener('click', () => {
+                unequipSlot(slot);
+            });
+        });
+
+        function salvageItem(item) {
+            game.backpack = game.backpack.filter(it => it.id !== item.id);
+            let salvageGold = item.rarity.name === "Legendary" ? 100 : item.rarity.name === "Rare" ? 40 : 15;
+            gainGold(salvageGold);
+            createFloatingText(game.playerX, game.playerY, `+${salvageGold} Gold (Salvaged)`, "#f1c40f");
+            sfx.playHit();
+            refreshInventoryDOM();
+        }
+
+        document.getElementById('salvageAllBtn').addEventListener('click', () => {
+            let preCount = game.backpack.length;
+            game.backpack = game.backpack.filter(item => {
+                if (item.rarity.name === "Common" || item.rarity.name === "Magic") {
+                    gainGold(15);
+                    return false;
+                }
+                return true;
+            });
+            let postCount = game.backpack.length;
+            if (preCount !== postCount) {
+                createFloatingText(game.playerX, game.playerY, "Salvaged Commons/Magics", "#e74c3c");
+                sfx.playHit();
+                refreshInventoryDOM();
+            }
+        });
+
+        function gainGold(amount) {
+            game.gold += amount;
+        }
+
+        function spawnLoot(x, y) {
+            if (Math.random() < 0.6) {
+                let item = generateRandomItem(game.stage);
+                game.droppedItems.push({
+                    x,
+                    y,
+                    item,
+                    radius: 20
+                });
+            }
+        }
+
+        function gainExperience(amount) {
+            game.xp += amount;
+            if (game.xp >= game.xpNeeded) {
+                game.xp -= game.xpNeeded;
+                game.level++;
+                game.xpNeeded = Math.floor(game.xpNeeded * 1.5);
+                game.hp = game.maxHp; 
+                createFloatingText(game.playerX, game.playerY, "LEVEL UP!", "#eab308");
+                sfx.playLevelUp();
+                recalculatePlayerStats();
+            }
+        }
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function handleResize() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+        }
+        window.addEventListener('resize', handleResize);
+        handleResize();
+
+        let mouseX = 0;
+        let mouseY = 0;
+        let isMouseDown = false;
+
+        function screenToWorld(sx, sy) {
+            let wx = sx - canvas.width / 2 + game.playerX;
+            let wy = sy - canvas.height / 2 + game.playerY;
+            return { x: wx, y: wy };
+        }
+
+        function worldToScreen(wx, wy) {
+            let sx = wx - game.playerX + canvas.width / 2;
+            let sy = wy - game.playerY + canvas.height / 2;
+            return { x: sx, y: sy };
+        }
+
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            mouseX = e.clientX - rect.left;
+            mouseY = e.clientY - rect.top;
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (e.button === 0) {
+                isMouseDown = true;
+                let worldPos = screenToWorld(mouseX, mouseY);
+                
+                // Check if clicked a chest
+                let chestClicked = false;
+                for (let ch of game.chests) {
+                    let dx = worldPos.x - ch.x;
+                    let dy = worldPos.y - ch.y;
+                    let dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < ch.radius + 20) {
+                        openChest(ch);
+                        chestClicked = true;
+                        break;
+                    }
+                }
+                if (chestClicked) return;
+
+                // Otherwise, immediately fire primary skill towards cursor on first click
+                let skill = CLASS_ARCHETYPES[game.classSelected].skills.lmb;
+                castSkill(skill);
+                game.resource = Math.min(game.maxResource, game.resource - skill.cost);
+                game.lastPrimaryCastTime = Date.now();
+            } else if (e.button === 2) {
+                // Secondary Skill spend
+                triggerRMB();
+            }
+        });
+
+        canvas.addEventListener('mouseup', (e) => {
+            if (e.button === 0) {
+                isMouseDown = false;
+            }
+        });
+
+        canvas.addEventListener('contextmenu', e => e.preventDefault());
+
+        function pickupItem(dropped) {
+            if (game.backpack.length < game.maxBackpackSlots) {
+                game.backpack.push(dropped.item);
+                game.droppedItems = game.droppedItems.filter(d => d !== dropped);
+                sfx.playLoot();
+                createFloatingText(dropped.x, dropped.y, `Picked up ${dropped.item.name}`, dropped.item.rarity.hex);
+                refreshInventoryDOM();
+                recalculatePlayerStats();
+            } else {
+                createFloatingText(game.playerX, game.playerY, "Inventory is full!", "#e74c3c");
+            }
+        }
+
+        function openChest(chest) {
+            if (chest.opened) return;
+            let dx = game.playerX - chest.x;
+            let dy = game.playerY - chest.y;
+            let dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist < 80) { // Interact distance limit
+                chest.opened = true;
+                sfx.playLoot();
+                createFloatingText(chest.x, chest.y, "Chest Opened", "#f1c40f");
+                // Spawn multiple items
+                let drops = Math.floor(Math.random() * 3) + 1;
+                for (let d = 0; d < drops; d++) {
+                    spawnLoot(chest.x + (Math.random() * 40 - 20), chest.y + (Math.random() * 40 - 20));
+                }
+            } else {
+                createFloatingText(game.playerX, game.playerY, "Too far from Chest!", "#e74c3c");
+            }
+        }
+
+        function triggerRMB() {
+            let classDetails = CLASS_ARCHETYPES[game.classSelected];
+            let skill = classDetails.skills.rmb;
+            if (game.resource >= skill.cost) {
+                game.resource -= skill.cost;
+                castSkill(skill);
+            } else {
+                createFloatingText(game.playerX, game.playerY, "No Resource!", "#3b82f6");
+            }
+        }
+
+        function castSkill(skill) {
+            sfx.playSpell();
+            let worldPos = screenToWorld(mouseX, mouseY);
+            let dirX = worldPos.x - game.playerX;
+            let dirY = worldPos.y - game.playerY;
+            let angle = Math.atan2(dirY, dirX);
+
+            switch(skill.name) {
+                case "Bash":
+                case "Magic Missile":
+                case "Hungering Arrow":
+                    game.projectiles.push({
+                        x: game.playerX,
+                        y: game.playerY,
+                        vx: Math.cos(angle) * 10,
+                        vy: Math.sin(angle) * 10,
+                        damageMult: skill.damageMult,
+                        color: game.classSelected === "Wizard" ? "#3498db" : game.classSelected === "DemonHunter" ? "#e67e22" : "#95a5a6",
+                        radius: 8,
+                        type: "player",
+                        life: 60
+                    });
+                    break;
+                case "Whirlwind":
+                    for (let i = 0; i < 8; i++) {
+                        let sa = angle + (i * Math.PI / 4);
+                        game.projectiles.push({
+                            x: game.playerX + Math.cos(sa) * 30,
+                            y: game.playerY + Math.sin(sa) * 30,
+                            vx: Math.cos(sa) * 3,
+                            vy: Math.sin(sa) * 3,
+                            damageMult: skill.damageMult,
+                            color: "#e74c3c",
+                            radius: 12,
+                            type: "player",
+                            life: 15
+                        });
+                    }
+                    break;
+                case "Arcane Torrent":
+                    for (let d = -0.3; d <= 0.3; d += 0.2) {
+                        game.projectiles.push({
+                            x: game.playerX,
+                            y: game.playerY,
+                            vx: Math.cos(angle + d) * 9,
+                            vy: Math.sin(angle + d) * 9,
+                            damageMult: skill.damageMult,
+                            color: "#9b59b6",
+                            radius: 10,
+                            type: "player",
+                            life: 70
+                        });
+                    }
+                    break;
+                case "Multishot":
+                    for (let a = -0.5; a <= 0.5; a += 0.25) {
+                        game.projectiles.push({
+                            x: game.playerX,
+                            y: game.playerY,
+                            vx: Math.cos(angle + a) * 12,
+                            vy: Math.sin(angle + a) * 12,
+                            damageMult: skill.damageMult,
+                            color: "#e67e22",
+                            radius: 6,
+                            type: "player",
+                            life: 50
+                        });
+                    }
+                    break;
+                case "Ground Stomp":
+                case "Frost Nova":
+                    createFloatingText(game.playerX, game.playerY, skill.name, "#5dade2");
+                    for (let m of game.monsters) {
+                        let dx = m.x - game.playerX;
+                        let dy = m.y - game.playerY;
+                        let dist = Math.sqrt(dx * dx + dy * dy);
+                        if (dist < 150) {
+                            let dmg = Math.floor(game.damage * skill.damageMult);
+                            m.hp -= dmg;
+                            m.frozenTimer = 180; 
+                            createFloatingText(m.x, m.y, `${dmg} (Frozen)`, "#5dade2");
+                        }
+                    }
+                    break;
+                case "Leap":
+                case "Teleport":
+                case "Vault":
+                    let moveDist = Math.min(220, Math.sqrt(dirX*dirX + dirY*dirY));
+                    let tx = game.playerX + Math.cos(angle) * moveDist;
+                    let ty = game.playerY + Math.sin(angle) * moveDist;
+                    if (isWalkable(tx, ty)) {
+                        game.playerX = tx;
+                        game.playerY = ty;
+                        createFloatingText(game.playerX, game.playerY, skill.name, "#a569bd");
+                        if (skill.name === "Leap") {
+                            for (let m of game.monsters) {
+                                let dx = m.x - tx;
+                                let dy = m.y - ty;
+                                let dist = Math.sqrt(dx * dx + dy * dy);
+                                if (dist < 100) {
+                                    let dmg = Math.floor(game.damage * skill.damageMult);
+                                    m.hp -= dmg;
+                                    createFloatingText(m.x, m.y, `${dmg} Smash!`, "#e74c3c");
+                                }
+                            }
+                        }
+                    }
+                    break;
+                case "Sentry":
+                    if (isWalkable(worldPos.x, worldPos.y)) {
+                        game.decorations.push({
+                            x: worldPos.x,
+                            y: worldPos.y,
+                            type: "sentry",
+                            life: 400 
+                        });
+                        createFloatingText(worldPos.x, worldPos.y, "Sentry Placed", "#e67e22");
+                    }
+                    break;
+                case "Wrath of Berserker":
+                case "Archon":
+                case "Vengeance":
+                    createFloatingText(game.playerX, game.playerY, `${skill.name} ACTIVE!`, "#f39c12");
+                    game.powerBuffTimer = 300; 
+                    break;
+            }
+        }
+
+        // Action Keys Listener
+        window.addEventListener('keydown', (e) => {
+            if (!game.started) return;
+            
+            const key = e.key.toLowerCase();
+            if (['w', 'a', 's', 'd'].includes(key)) {
+                game.keysPressed[key] = true;
+            }
+            
+            // Skill triggers
+            if (e.key === '1') {
+                triggerSkillSlot('skill1');
+            } else if (e.key === '2') {
+                triggerSkillSlot('skill2');
+            } else if (e.key === '3') {
+                triggerSkillSlot('skill3');
+            } else if (e.key === '4') {
+                // Use health potion
+                useHealthPotion();
+            } else if (e.key.toLowerCase() === 'c') {
+                togglePanel('characterPanel');
+            } else if (e.key.toLowerCase() === 'i') {
+                togglePanel('inventoryPanel');
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (!game.started) return;
+            const key = e.key.toLowerCase();
+            if (['w', 'a', 's', 'd'].includes(key)) {
+                game.keysPressed[key] = false;
+            }
+        });
+
+        function triggerSkillSlot(slotName) {
+            if (game.cooldowns[slotName] > 0) {
+                createFloatingText(game.playerX, game.playerY, "Cooldown!", "#e74c3c");
+                return;
+            }
+            let classDetails = CLASS_ARCHETYPES[game.classSelected];
+            let skill = classDetails.skills[slotName];
+            castSkill(skill);
+            game.cooldowns[slotName] = skill.cooldown;
+        }
+
+        function useHealthPotion() {
+            if (game.cooldowns.skill4 > 0) {
+                createFloatingText(game.playerX, game.playerY, "Potion Cooldown!", "#e74c3c");
+                return;
+            }
+            let heal = Math.floor(game.maxHp * 0.6);
+            game.hp = Math.min(game.maxHp, game.hp + heal);
+            createFloatingText(game.playerX, game.playerY, `+${heal} HP`, "#2ecc71");
+            sfx.playSpell();
+            game.cooldowns.skill4 = 30000; 
+            recalculatePlayerStats();
+        }
+
+        function togglePanel(panelId) {
+            let panel = document.getElementById(panelId);
+            if (panel.classList.contains('hidden')) {
+                panel.classList.remove('hidden');
+            } else {
+                panel.classList.add('hidden');
+            }
+        }
+
+        document.getElementById('toggleCharBtn').addEventListener('click', () => togglePanel('characterPanel'));
+        document.getElementById('toggleInvBtn').addEventListener('click', () => togglePanel('inventoryPanel'));
+        document.getElementById('closeCharBtn').addEventListener('click', () => document.getElementById('characterPanel').classList.add('hidden'));
+        document.getElementById('closeInvBtn').addEventListener('click', () => document.getElementById('inventoryPanel').classList.add('hidden'));
+
+        function createFloatingText(wx, wy, text, color) {
+            let screenPos = worldToScreen(wx, wy);
+            let div = document.createElement('div');
+            div.className = "combat-text";
+            div.style.left = `${screenPos.x}px`;
+            div.style.top = `${screenPos.y}px`;
+            div.style.color = color;
+            div.innerText = text;
+            
+            document.getElementById('gameContainer').appendChild(div);
+            setTimeout(() => {
+                div.remove();
+            }, 1200);
+        }
+
+        let lastTime = 0;
+
+        function updateGame(deltaTime) {
+            if (!game.started) return;
+
+            // Update Cooldowns
+            for (let key in game.cooldowns) {
+                if (game.cooldowns[key] > 0) {
+                    game.cooldowns[key] -= deltaTime;
+                    let display = (game.cooldowns[key] / 1000).toFixed(1);
+                    let coolEl = document.getElementById(`cooldown-${key}`);
+                    if (coolEl) {
+                        coolEl.classList.remove('hidden');
+                        coolEl.innerText = `${display}s`;
+                    }
+                } else {
+                    let coolEl = document.getElementById(`cooldown-${key}`);
+                    if (coolEl) coolEl.classList.add('hidden');
+                }
+            }
+
+            // Passive resource regeneration
+            let regenRate = game.classSelected === "Wizard" ? 0.4 : game.classSelected === "DemonHunter" ? 0.3 : 0.1;
+            game.resource = Math.min(game.maxResource, game.resource + regenRate);
+
+            // Handle power buff timers
+            if (game.powerBuffTimer > 0) {
+                game.powerBuffTimer--;
+            }
+
+            let moveX = 0;
+            let moveY = 0;
+            if (game.keysPressed.w) moveY -= 1;
+            if (game.keysPressed.s) moveY += 1;
+            if (game.keysPressed.a) moveX -= 1;
+            if (game.keysPressed.d) moveX += 1;
+
+            if (moveX !== 0 || moveY !== 0) {
+                // Normalize vector so diagonal movement speed remains consistent
+                let length = Math.sqrt(moveX * moveX + moveY * moveY);
+                let dx = (moveX / length) * game.playerSpeed;
+                let dy = (moveY / length) * game.playerSpeed;
+
+                let nextX = game.playerX + dx;
+                let nextY = game.playerY + dy;
+
+                if (isWalkable(nextX, nextY)) {
+                    game.playerX = nextX;
+                    game.playerY = nextY;
+                } else {
+                    // Slide along layout borders smoothly
+                    if (isWalkable(nextX, game.playerY)) {
+                        game.playerX = nextX;
+                    } else if (isWalkable(game.playerX, nextY)) {
+                        game.playerY = nextY;
+                    }
+                }
+            }
+
+            // Continuous click to cast Primary Skill in direction of mouse
+            if (isMouseDown) {
+                let now = Date.now();
+                if (!game.lastPrimaryCastTime) game.lastPrimaryCastTime = 0;
+                if (now - game.lastPrimaryCastTime > 250) { // attack cadence delay (ms)
+                    game.lastPrimaryCastTime = now;
+                    let skill = CLASS_ARCHETYPES[game.classSelected].skills.lmb;
+                    castSkill(skill);
+                    game.resource = Math.min(game.maxResource, game.resource - skill.cost);
+                }
+            }
+
+            // Walk-over (Vacuum) Item Pickup
+            for (let i = game.droppedItems.length - 1; i >= 0; i--) {
+                let di = game.droppedItems[i];
+                let dx = game.playerX - di.x;
+                let dy = game.playerY - di.y;
+                let dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist < 40) { // Vacuum range
+                    pickupItem(di);
+                }
+            }
+
+            // Update Sentry turrets inside Decorations list
+            game.decorations.forEach(dec => {
+                if (dec.type === "sentry") {
+                    dec.life--;
+                    if (dec.life % 30 === 0) {
+                        let closest = null;
+                        let minDist = 300;
+                        for (let m of game.monsters) {
+                            let dx = m.x - dec.x;
+                            let dy = m.y - dec.y;
+                            let dist = Math.sqrt(dx*dx + dy*dy);
+                            if (dist < minDist) {
+                                minDist = dist;
+                                closest = m;
+                            }
+                        }
+                        if (closest) {
+                            let angle = Math.atan2(closest.y - dec.y, closest.x - dec.x);
+                            game.projectiles.push({
+                                x: dec.x,
+                                y: dec.y,
+                                vx: Math.cos(angle) * 8,
+                                vy: Math.sin(angle) * 8,
+                                damageMult: 0.5,
+                                color: "#f39c12",
+                                radius: 5,
+                                type: "player",
+                                life: 40
+                            });
+                        }
+                    }
+                }
+            });
+            game.decorations = game.decorations.filter(dec => dec.type !== "sentry" || dec.life > 0);
+
+            // Update Projectiles
+            game.projectiles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life--;
+
+                if (!isWalkable(p.x, p.y)) {
+                    p.life = 0;
+                }
+
+                if (p.type === "player") {
+                    for (let m of game.monsters) {
+                        let dx = m.x - p.x;
+                        let dy = m.y - p.y;
+                        let dist = Math.sqrt(dx * dx + dy * dy);
+                        if (dist < m.radius + p.radius) {
+                            p.life = 0;
+                            let isCrit = Math.random() * 100 < game.critChance;
+                            let baseDmg = game.damage * p.damageMult;
+                            if (game.powerBuffTimer > 0) baseDmg *= 1.5; 
+                            let dmg = Math.floor(isCrit ? baseDmg * (game.critDamage / 100) : baseDmg);
+                            
+                            m.hp -= dmg;
+                            sfx.playHit();
+                            createFloatingText(m.x, m.y, `${dmg}${isCrit ? '!' : ''}`, isCrit ? "#f39c12" : "#ffffff");
+                            break;
+                        }
+                    }
+                } else if (p.type === "monster") {
+                    let dx = game.playerX - p.x;
+                    let dy = game.playerY - p.y;
+                    let dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < game.playerRadius + p.radius) {
+                        p.life = 0;
+                        inflictDamageToPlayer(p.dmg);
+                    }
+                }
+            });
+            game.projectiles = game.projectiles.filter(p => p.life > 0);
+
+            // Update Monsters
+            game.monsters.forEach(m => {
+                if (m.frozenTimer > 0) {
+                    m.frozenTimer--;
+                    return; 
+                }
+
+                let dx = game.playerX - m.x;
+                let dy = game.playerY - m.y;
+                let dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (dist < 350) {
+                    let angle = Math.atan2(dy, dx);
+                    let nextX = m.x + Math.cos(angle) * m.speed;
+                    let nextY = m.y + Math.sin(angle) * m.speed;
+                    if (isWalkable(nextX, nextY)) {
+                        m.x = nextX;
+                        m.y = nextY;
+                    }
+
+                    if (dist < m.radius + game.playerRadius + 15) {
+                        let now = Date.now();
+                        if (now - m.lastAttackTime > 1500) {
+                            m.lastAttackTime = now;
+                            inflictDamageToPlayer(m.damage);
+                        }
+                    }
+
+                    if (m.rank === "Boss" && Math.random() < 0.02) {
+                        let angle = Math.atan2(dy, dx);
+                        game.projectiles.push({
+                            x: m.x,
+                            y: m.y,
+                            vx: Math.cos(angle) * 5,
+                            vy: Math.sin(angle) * 5,
+                            dmg: m.damage * 1.5,
+                            color: "#9b59b6",
+                            radius: 12,
+                            type: "monster",
+                            life: 100
+                        });
+                    }
+                }
+            });
+
+            game.monsters = game.monsters.filter(m => {
+                if (m.hp <= 0) {
+                    let xpReward = m.rank === "Boss" ? 80 : m.rank === "Elite" ? 35 : 12;
+                    gainExperience(xpReward);
+                    spawnLoot(m.x, m.y);
+                    game.enemiesSlain++;
+                    document.getElementById('mobsSlain').innerText = `${game.enemiesSlain} / ${game.enemiesNeeded}`;
+                    
+                    if (game.enemiesSlain >= game.enemiesNeeded && !game.portalOpen) {
+                        game.portalOpen = true;
+                        createFloatingText(game.playerX, game.playerY, "Rift Portal Open! Return to Spawn Point.", "#2ecc71");
+                        document.getElementById('portalIndicator').classList.remove('hidden');
+                    }
+                    return false;
+                }
+                return true;
+            });
+
+            if (game.portalOpen) {
+                let dx = game.playerX - game.portalX;
+                let dy = game.playerY - game.portalY;
+                let dist = Math.sqrt(dx*dx + dy*dy);
+                if (dist < 40) {
+                    enterNextStage();
+                }
+            }
+
+            let xpPercent = (game.xp / game.xpNeeded) * 100;
+            document.getElementById('xpProgressBar').style.width = `${xpPercent}%`;
+
+            recalculatePlayerStats();
+        }
+
+        function inflictDamageToPlayer(rawDmg) {
+            let finalDmg = Math.max(1, rawDmg * (1 - game.armorReduction));
+            game.hp -= finalDmg;
+            sfx.playHit();
+            createFloatingText(game.playerX, game.playerY, `-${Math.floor(finalDmg)} HP`, "#e74c3c");
+            
+            if (game.hp <= 0) {
+                handleDeath();
+            }
+        }
+
+        function handleDeath() {
+            document.getElementById('deathLevel').innerText = game.level;
+            document.getElementById('deathFloor').innerText = game.stage;
+            document.getElementById('deathModal').classList.remove('hidden');
+            game.started = false;
+        }
+
+        document.getElementById('respawnBtn').addEventListener('click', () => {
+            game.hp = game.maxHp;
+            game.resource = game.maxResource;
+            document.getElementById('deathModal').classList.add('hidden');
+            game.started = true;
+            generateProceduralMap();
+        });
+
+        function enterNextStage() {
+            game.stage++;
+            document.getElementById('stageName').innerText = `Catacombs Level ${game.stage}`;
+            document.getElementById('portalIndicator').classList.add('hidden');
+            createFloatingText(game.playerX, game.playerY, "Deep Vault Reached", "#f1c40f");
+            generateProceduralMap();
+        }
+
+        function drawGame() {
+            ctx.fillStyle = "#020101";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            let camX = canvas.width / 2 - game.playerX;
+            let camY = canvas.height / 2 - game.playerY;
+
+            let startCol = Math.max(0, Math.floor(-camX / TILE_SIZE));
+            let endCol = Math.min(mapWidth, Math.ceil((canvas.width - camX) / TILE_SIZE));
+            let startRow = Math.max(0, Math.floor(-camY / TILE_SIZE));
+            let endRow = Math.min(mapHeight, Math.ceil((canvas.height - camY) / TILE_SIZE));
+
+            for (let y = startRow; y < endRow; y++) {
+                for (let x = startCol; x < endCol; x++) {
+                    let tile = mapGrid[y][x];
+                    let tx = x * TILE_SIZE;
+                    let ty = y * TILE_SIZE;
+
+                    if (tile === 1) {
+                        ctx.fillStyle = "#1b1411";
+                        ctx.fillRect(tx + camX, ty + camY, TILE_SIZE, TILE_SIZE);
+                        ctx.strokeStyle = "#130d0b";
+                        ctx.lineWidth = 1;
+                        ctx.strokeRect(tx + camX, ty + camY, TILE_SIZE, TILE_SIZE);
+                    } else if (tile === 2) {
+                        ctx.fillStyle = "#2c1e18";
+                        ctx.fillRect(tx + camX, ty + camY, TILE_SIZE, TILE_SIZE);
+                        ctx.fillStyle = "#412e25";
+                        ctx.fillRect(tx + camX, ty + camY, TILE_SIZE, 8);
+                        ctx.strokeStyle = "#110a08";
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(tx + camX, ty + camY, TILE_SIZE, TILE_SIZE);
+                    }
+                }
+            }
+
+            game.decorations.forEach(dec => {
+                let sx = dec.x + camX;
+                let sy = dec.y + camY;
+                if (dec.type === "bones") {
+                    ctx.fillStyle = "#e5e7eb";
+                    ctx.font = "12px Arial";
+                    ctx.fillText("☠️", sx, sy);
+                } else if (dec.type === "rubble") {
+                    ctx.fillStyle = "#555";
+                    ctx.beginPath();
+                    ctx.arc(sx, sy, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (dec.type === "sentry") {
+                    ctx.fillStyle = "#e67e22";
+                    ctx.beginPath();
+                    ctx.arc(sx, sy, 10, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.strokeStyle = "#d35400";
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+            });
+
+            game.chests.forEach(ch => {
+                let sx = ch.x + camX;
+                let sy = ch.y + camY;
+                ctx.fillStyle = ch.opened ? "#7e5109" : "#ca8a04";
+                ctx.fillRect(sx - 12, sy - 8, 24, 16);
+                ctx.strokeStyle = "#3e2723";
+                ctx.lineWidth = 2;
+                ctx.strokeRect(sx - 12, sy - 8, 24, 16);
+                if (!ch.opened) {
+                    ctx.fillStyle = "#fff";
+                    ctx.fillRect(sx - 2, sy - 2, 4, 4);
+                }
+            });
+
+            if (game.portalOpen) {
+                let sx = game.portalX + camX;
+                let sy = game.portalY + camY;
+                ctx.fillStyle = "rgba(155, 89, 182, 0.4)";
+                ctx.beginPath();
+                ctx.arc(sx, sy, 35, 0, Math.PI*2);
+                ctx.fill();
+                ctx.strokeStyle = "#9b59b6";
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                ctx.strokeStyle = "#8e44ad";
+                ctx.beginPath();
+                ctx.arc(sx, sy, 20, 0, Math.PI, true);
+                ctx.stroke();
+            }
+
+            game.droppedItems.forEach(di => {
+                let sx = di.x + camX;
+                let sy = di.y + camY;
+                
+                let gradient = ctx.createLinearGradient(sx, sy, sx, sy - 100);
+                gradient.addColorStop(0, di.item.rarity.hex);
+                gradient.addColorStop(1, "rgba(0,0,0,0)");
+                ctx.fillStyle = gradient;
+                ctx.fillRect(sx - 6, sy - 100, 12, 100);
+
+                ctx.fillStyle = di.item.rarity.hex;
+                ctx.beginPath();
+                ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = "rgba(10, 10, 10, 0.85)";
+                ctx.strokeStyle = di.item.rarity.hex;
+                ctx.lineWidth = 1;
+                ctx.font = "bold 10px Spectral, serif";
+                let textW = ctx.measureText(di.item.name).width;
+                ctx.fillRect(sx - textW / 2 - 6, sy - 20, textW + 12, 16);
+                ctx.strokeRect(sx - textW / 2 - 6, sy - 20, textW + 12, 16);
+                
+                ctx.fillStyle = di.item.rarity.hex;
+                ctx.textAlign = "center";
+                ctx.fillText(di.item.name, sx, sy - 8);
+            });
+
+            game.projectiles.forEach(p => {
+                let sx = p.x + camX;
+                let sy = p.y + camY;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(sx, sy, p.radius, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            game.monsters.forEach(m => {
+                let sx = m.x + camX;
+                let sy = m.y + camY;
+                
+                if (m.frozenTimer > 0) {
+                    ctx.fillStyle = "#3498db";
+                } else {
+                    ctx.fillStyle = m.color;
+                }
+
+                ctx.beginPath();
+                ctx.arc(sx, sy, m.radius, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = "#1a0808";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                let hbW = m.radius * 2;
+                let hbH = 4;
+                ctx.fillStyle = "rgba(0, 0, 0, 0.8)";
+                ctx.fillRect(sx - hbW / 2, sy - m.radius - 12, hbW, hbH);
+                ctx.fillStyle = "#e74c3c";
+                ctx.fillRect(sx - hbW / 2, sy - m.radius - 12, hbW * (m.hp / m.maxHp), hbH);
+
+                ctx.fillStyle = m.rank === "Boss" ? "#9b59b6" : m.rank === "Elite" ? "#3498db" : "#bdc3c7";
+                ctx.font = "bold 10px Cinzel, serif";
+                ctx.textAlign = "center";
+                ctx.fillText(m.name, sx, sy - m.radius - 18);
+            });
+
+            // 8. Draw Player character (The Hero!)
+            let px = game.playerX + camX;
+            let py = game.playerY + camY;
+
+            // Base Shadow
+            ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
+            ctx.beginPath();
+            ctx.arc(px, py + 8, game.playerRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Active Class visual base color
+            let bodyColor = "#f1c40f";
+            if (game.classSelected === "Barbarian") bodyColor = "#e74c3c";
+            if (game.classSelected === "Wizard") bodyColor = "#9b59b6";
+            if (game.classSelected === "DemonHunter") bodyColor = "#2ecc71";
+
+            // Draw hero circle representation
+            ctx.fillStyle = bodyColor;
+            ctx.beginPath();
+            ctx.arc(px, py, game.playerRadius, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = "#3e2723";
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Power buff overlay (Archon aura representation)
+            if (game.powerBuffTimer > 0) {
+                ctx.strokeStyle = "#e67e22";
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(px, py, game.playerRadius + 6, 0, Math.PI*2);
+                ctx.stroke();
+            }
+
+            // Draw a light target outline under mouse cursor
+            ctx.strokeStyle = "rgba(231, 76, 60, 0.4)";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(mouseX, mouseY, 8, 0, Math.PI * 2);
+            ctx.moveTo(mouseX - 12, mouseY);
+            ctx.lineTo(mouseX + 12, mouseY);
+            ctx.moveTo(mouseX, mouseY - 12);
+            ctx.lineTo(mouseX, mouseY + 12);
+            ctx.stroke();
+        }
+
+        // Complete Frame animation tick
+        function tick(timestamp) {
+            if (!lastTime) lastTime = timestamp;
+            let elapsed = timestamp - lastTime;
+            lastTime = timestamp;
+
+            updateGame(elapsed);
+            drawGame();
+
+            requestAnimationFrame(tick);
+        }
+
+        let selectedClassCard = null;
+        
+        function selectClass(className, cardElement) {
+            game.classSelected = className;
+            if (selectedClassCard) {
+                selectedClassCard.classList.remove('border-red-600', 'border-blue-500', 'border-emerald-500');
+                selectedClassCard.classList.add('border-stone-700');
+            }
+            selectedClassCard = cardElement;
+            cardElement.classList.remove('border-stone-700');
+            
+            if (className === "Barbarian") cardElement.classList.add('border-red-600');
+            if (className === "Wizard") cardElement.classList.add('border-blue-500');
+            if (className === "DemonHunter") cardElement.classList.add('border-emerald-500');
+
+            const startBtn = document.getElementById('startGameBtn');
+            startBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+            startBtn.disabled = false;
+        }
+
+        document.getElementById('selectBarbarian').addEventListener('click', function() {
+            selectClass("Barbarian", this);
+        });
+        document.getElementById('selectWizard').addEventListener('click', function() {
+            selectClass("Wizard", this);
+        });
+        document.getElementById('selectDemonHunter').addEventListener('click', function() {
+            selectClass("DemonHunter", this);
+        });
+
+        document.getElementById('startGameBtn').addEventListener('click', () => {
+            sfx.init();
+            sfx.playLevelUp();
+            
+            document.getElementById('characterSelectionScreen').classList.add('hidden');
+            
+            let classDetails = CLASS_ARCHETYPES[game.classSelected];
+            document.getElementById('skill1-icon').innerText = classDetails.skills.skill1.icon;
+            document.getElementById('skill1-name').innerText = classDetails.skills.skill1.name;
+            document.getElementById('skill2-icon').innerText = classDetails.skills.skill2.icon;
+            document.getElementById('skill2-name').innerText = classDetails.skills.skill2.name;
+            document.getElementById('skill3-icon').innerText = classDetails.skills.skill3.icon;
+            document.getElementById('skill3-name').innerText = classDetails.skills.skill3.name;
+            document.getElementById('skillLMB-icon').innerText = classDetails.skills.lmb.icon;
+            document.getElementById('skillLMB-name').innerText = classDetails.skills.lmb.name;
+            document.getElementById('skillRMB-icon').innerText = classDetails.skills.rmb.icon;
+            document.getElementById('skillRMB-name').innerText = classDetails.skills.rmb.name;
+
+            game.started = true;
+            generateProceduralMap();
+            recalculatePlayerStats();
+            refreshInventoryDOM();
+            
+            requestAnimationFrame(tick);
+        });
+
+        const helpBtn = document.getElementById('helpBtn');
+        const helpModal = document.getElementById('helpModal');
+        const closeHelpBtn = document.getElementById('closeHelpBtn');
+
+        helpBtn.addEventListener('click', () => {
+            helpModal.classList.remove('hidden');
+        });
+        closeHelpBtn.addEventListener('click', () => {
+            helpModal.classList.add('hidden');
+        });
+    </script>
+</body>
+</html>

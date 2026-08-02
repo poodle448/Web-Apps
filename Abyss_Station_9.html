@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Abyss Station 9 - First-Person Horror</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #020202;
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        /* Retro HUD and Vignette Effects */
+        #vignette {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            background: radial-gradient(circle, transparent 30%, rgba(0,0,0,0.95) 100%);
+            z-index: 2;
+        }
+
+        #static-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            opacity: 0.04;
+            z-index: 3;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 4;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 25px;
+            color: #00ff66;
+            text-shadow: 0 0 5px rgba(0,255,102,0.8);
+            font-size: 14px;
+        }
+
+        .hud-panel {
+            background: rgba(0, 10, 2, 0.65);
+            border: 1px solid #00ff66;
+            padding: 10px 15px;
+            border-radius: 4px;
+        }
+
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 6px;
+            height: 6px;
+            background-color: rgba(0, 255, 102, 0.7);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 4;
+        }
+
+        #interact-prompt {
+            position: absolute;
+            top: 60%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: #00ff66;
+            font-size: 16px;
+            font-weight: bold;
+            text-align: center;
+            pointer-events: none;
+            z-index: 4;
+            display: none;
+            text-shadow: 0 0 8px rgba(0,255,102,1);
+            background: rgba(0,0,0,0.8);
+            padding: 8px 16px;
+            border: 1px dashed #00ff66;
+        }
+
+        /* Screen overlays */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #050505;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            color: #00ff66;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .screen h1 {
+            font-size: 40px;
+            margin-bottom: 20px;
+            letter-spacing: 5px;
+            text-shadow: 0 0 10px rgba(0,255,102,0.5);
+        }
+
+        .screen p {
+            font-size: 16px;
+            max-width: 650px;
+            line-height: 1.8;
+            margin-bottom: 40px;
+            color: #88cfa0;
+        }
+
+        .btn {
+            background-color: transparent;
+            color: #00ff66;
+            border: 2px solid #00ff66;
+            padding: 12px 30px;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(0,255,102,0.2);
+            transition: all 0.2s ease;
+        }
+
+        .btn:hover {
+            background-color: #00ff66;
+            color: #000;
+            box-shadow: 0 0 20px rgba(0,255,102,0.6);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        #threat-indicator {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 18px;
+            color: #ff3333;
+            text-shadow: 0 0 10px rgba(255,51,51,0.8);
+            font-weight: bold;
+            animation: pulse 1s infinite alternate;
+            display: none;
+            z-index: 4;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.3; transform: translateX(-50%) scale(0.95); }
+            100% { opacity: 1; transform: translateX(-50%) scale(1.05); }
+        }
+
+        #progress-bar-container {
+            width: 200px;
+            height: 10px;
+            border: 1px solid #00ff66;
+            margin-top: 8px;
+            background: #001100;
+            overflow: hidden;
+        }
+        #progress-bar {
+            width: 0%;
+            height: 100%;
+            background: #00ff66;
+        }
+    </style>
+    <!-- Three.js CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+    <div id="vignette"></div>
+    <div id="static-overlay"></div>
+
+    <!-- Gameplay HUD -->
+    <div id="hud" class="hidden">
+        <div style="display: flex; justify-content: space-between; width: 100%;">
+            <div class="hud-panel">
+                <div>SYSTEM: DEEP ABYSS RES. STATION 9</div>
+                <div>DEPTH: -9,240 METERS</div>
+            </div>
+            <div class="hud-panel" style="text-align: right;">
+                <div id="stealth-indicator" style="font-weight: bold;">STEALTH SPEED BOOST: INACTIVE</div>
+                <div id="flashlight-status">FLASHLIGHT STATE: ON [F]</div>
+            </div>
+        </div>
+
+        <div id="threat-indicator">WARNING: SEVERE NEURAL DISTORTION DETECTED</div>
+
+        <div style="display: flex; justify-content: space-between; width: 100%; align-items: flex-end;">
+            <div class="hud-panel">
+                <div>OBJECTIVE: REBOOT ALL 3 SECTOR TERMINALS</div>
+                <div id="terminal-count">TERMINALS REBOOTED: 0 / 3</div>
+            </div>
+            <div class="hud-panel">
+                <div>AIR FILTRATION: NOMINAL</div>
+                <div>HEART RATE: <span id="heartrate">72</span> BPM</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Interaction Indicator -->
+    <div id="interact-prompt">
+        <div id="interact-text">HOLD [E] TO REBOOT TERMINAL</div>
+        <div id="progress-bar-container">
+            <div id="progress-bar"></div>
+        </div>
+    </div>
+
+    <!-- Offline Warning Screen (Fallback) -->
+    <div id="offline-screen" class="screen hidden">
+        <h1 style="color: #ff3333;">THREE.JS LOAD ERROR</h1>
+        <p>
+            The Three.js library could not be loaded. If you are trying to play offline, please load this file at least once while connected to the internet so Chrome can cache the Three.js library CDN.
+        </p>
+    </div>
+
+    <!-- Welcome / Pointer Lock Screen -->
+    <div id="start-screen" class="screen">
+        <h1 style="color: #ff3333; text-shadow: 0 0 15px rgba(255,51,51,0.6);">ABYSS STATION 9</h1>
+        <p>
+            An atmospheric pressure seal failed. Power is offline. You are entirely alone in the deepest research facility on earth, save for a stray bioluminescent bio-mutation that hunts by sight and light.<br><br>
+            <strong>Your Mission:</strong> Navigate the dark corridors. Find and reboot the 3 yellow terminal pillars to restore auxiliary power, then escape through the Red Air-Lock door.<br><br>
+            <strong>Survival Tips:</strong> Your flashlight has infinite power, but it alerts the anomaly. Toggle your flashlight [F or Click] off to hide in the dark, drop your heart rate, and activate <strong>Stealth Mode (+45% movement speed, near-silent footsteps)</strong>.<br><br>
+            <strong>Controls:</strong> Move with <strong>WASD / Arrow Keys</strong>. Look around using your <strong>Mouse</strong>. Press <strong>[F] or Left Click</strong> to toggle Flashlight. Press/Hold <strong>[E]</strong> to interact.
+        </p>
+        <button class="btn" id="start-button">INITIALIZE DESCENT</button>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameover-screen" class="screen hidden">
+        <h1 style="color: #ff1111; text-shadow: 0 0 20px rgba(255,17,17,0.8);">LIFE SIGNS LOST</h1>
+        <p>The entity consumed your oxygen line. Your vitals flatlined in the crushing blackness of the trench.</p>
+        <button class="btn" onclick="location.reload()">TRY AGAIN</button>
+    </div>
+
+    <!-- Win Screen -->
+    <div id="win-screen" class="screen hidden">
+        <h1 style="color: #33ff33; text-shadow: 0 0 20px rgba(51,255,51,0.8);">SURFACE PRESSURE REGAINED</h1>
+        <p>The auxiliary escape capsule deployed successfully. You survived the horrors of Abyss Station 9.</p>
+        <button class="btn" onclick="location.reload()">DESCEND AGAIN</button>
+    </div>
+
+    <script>
+        // --- SAFE INITIALIZATION GUARD ---
+        if (typeof THREE === 'undefined') {
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('offline-screen').classList.remove('hidden');
+        }
+
+        // --- PROCEDURAL LEVEL CONFIGURATION ---
+        const MAP_DIM = 17; // Must be odd for DFS maze generator
+        const CELL_SIZE = 8;
+        let MAP = [];
+
+        // --- GLOBAL THREE.JS MODULES ---
+        let scene, camera, renderer;
+        let player, flashlight, ambientLight, emergencyLight;
+        let wallMeshes = [];
+        let interactables = [];
+        let enemy;
+        let wallTexture, floorTexture;
+        
+        // --- GAME CONTROLS AND COORD STATES ---
+        let gameActive = false;
+        let keys = { w: false, s: false, a: false, d: false, e: false, ArrowUp: false, ArrowDown: false, ArrowLeft: false, ArrowRight: false };
+        let mouseX = 0, mouseY = 0;
+        let pitch = 0, yaw = Math.PI / 2; // Face down the hallway on spawn instead of looking directly at a wall
+        
+        // --- PLAYER MECHANICS ---
+        const playerRadius = 1.0;
+        const playerHeight = 2.0;
+        let playerSpeed = 8.0;
+        let flashlightOn = true;
+        let activeTerminal = null;
+        let rebootProgress = 0;
+        let terminalsRebooted = 0;
+        let finishedTerminals = new Set();
+        let heartRate = 72;
+
+        // --- ENEMY STATE MACHINE ---
+        let enemySpeed = 4.8;
+        let enemyState = 'PATROL'; // PATROL, HUNT
+        let enemyTarget = new THREE.Vector3();
+        let enemyPatrolNode = 0;
+        let patrolNodes = [];
+
+        // --- MAZE GENERATOR (Depth-First Search with loop corridors) ---
+        function generateProceduralMap(dim) {
+            let matrix = Array(dim).fill(null).map(() => Array(dim).fill(1));
+            let stack = [];
+            
+            let startX = 1;
+            let startY = 1;
+            matrix[startY][startX] = 0;
+            stack.push([startX, startY]);
+
+            while (stack.length > 0) {
+                let [cx, cy] = stack[stack.length - 1];
+                let neighbors = [];
+
+                let dirs = [[0, -2], [0, 2], [-2, 0], [2, 0]];
+                for (let [dx, dy] of dirs) {
+                    let nx = cx + dx;
+                    let ny = cy + dy;
+                    if (nx > 0 && nx < dim - 1 && ny > 0 && ny < dim - 1) {
+                        if (matrix[ny][nx] === 1) {
+                            neighbors.push([nx, ny, dx, dy]);
+                        }
+                    }
+                }
+
+                if (neighbors.length > 0) {
+                    let [nx, ny, dx, dy] = neighbors[Math.floor(Math.random() * neighbors.length)];
+                    matrix[cy + dy/2][cx + dx/2] = 0;
+                    matrix[ny][nx] = 0;
+                    stack.push([nx, ny]);
+                } else {
+                    stack.pop();
+                }
+            }
+
+            // Carve extra path spaces to form escape loops
+            for (let r = 1; r < dim - 1; r++) {
+                for (let c = 1; c < dim - 1; c++) {
+                    if (matrix[r][c] === 1 && Math.random() < 0.2) {
+                        matrix[r][c] = 0;
+                    }
+                }
+            }
+
+            // Player Spawn (2) at safe entry point
+            matrix[1][1] = 2;
+
+            // Gather empty cells to distribute objectives based on distance from spawn
+            let emptySpaces = [];
+            for (let r = 1; r < dim - 1; r++) {
+                for (let c = 1; c < dim - 1; c++) {
+                    if (matrix[r][c] === 0 && !(r === 1 && c === 1)) {
+                        let distanceSq = Math.pow(r - 1, 2) + Math.pow(c - 1, 2);
+                        emptySpaces.push({ r, c, dist: distanceSq });
+                    }
+                }
+            }
+
+            // Sort by distance (furthest first)
+            emptySpaces.sort((a, b) => b.dist - a.dist);
+
+            if (emptySpaces.length >= 4) {
+                // Escape hatch door placed at the absolute furthest node
+                const exitSpace = emptySpaces[0];
+                matrix[exitSpace.r][exitSpace.c] = 3;
+
+                // Distribute Terminals A, B, and C
+                const term1 = emptySpaces[Math.floor(emptySpaces.length * 0.25)];
+                const term2 = emptySpaces[Math.floor(emptySpaces.length * 0.50)];
+                const term3 = emptySpaces[Math.floor(emptySpaces.length * 0.75)];
+
+                matrix[term1.r][term1.c] = 4;
+                matrix[term2.r][term2.c] = 5;
+                matrix[term3.r][term3.c] = 6;
+            } else {
+                // Fallback placement if generation bounds clip
+                matrix[dim - 2][dim - 2] = 3;
+                matrix[dim - 2][1] = 4;
+                matrix[1][dim - 2] = 5;
+                matrix[Math.floor(dim/2)][Math.floor(dim/2)] = 6;
+            }
+
+            return matrix;
+        }
+
+        // --- PROCEDURAL TEXTURE GENERATION ---
+        function createProceduralTexture(type) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 128;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+
+            if (type === 'wall') {
+                ctx.fillStyle = '#1c1e1c';
+                ctx.fillRect(0, 0, 128, 128);
+                // Rust spots
+                for (let i = 0; i < 400; i++) {
+                    ctx.fillStyle = Math.random() > 0.5 ? '#3a2107' : '#111311';
+                    const x = Math.random() * 128;
+                    const y = Math.random() * 128;
+                    const r = Math.random() * 12 + 2;
+                    ctx.beginPath();
+                    ctx.arc(x, y, r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.strokeStyle = '#080908';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(0, 0, 128, 128);
+                ctx.strokeRect(64, 0, 1, 128);
+                ctx.strokeRect(0, 64, 128, 1);
+            } 
+            else if (type === 'floor') {
+                ctx.fillStyle = '#0f1110';
+                ctx.fillRect(0, 0, 128, 128);
+                ctx.strokeStyle = '#2d2e2d';
+                ctx.lineWidth = 1;
+                for (let i = 0; i < 128; i += 8) {
+                    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 128); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(128, i); ctx.stroke();
+                }
+                for (let i = 0; i < 150; i++) {
+                    ctx.fillStyle = 'rgba(40, 25, 5, 0.4)';
+                    ctx.fillRect(Math.random() * 128, Math.random() * 128, Math.random() * 20 + 5, Math.random() * 20 + 5);
+                }
+            }
+            else if (type === 'terminal_inactive') {
+                ctx.fillStyle = '#0a0d0a';
+                ctx.fillRect(0, 0, 128, 128);
+                ctx.fillStyle = '#ff3333';
+                ctx.fillRect(10, 40, 108, 48);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = "bold 16px Courier New";
+                ctx.fillText("OFFLINE", 28, 70);
+            }
+            else if (type === 'terminal_active') {
+                ctx.fillStyle = '#0a0d0a';
+                ctx.fillRect(0, 0, 128, 128);
+                ctx.fillStyle = '#33ff33';
+                ctx.fillRect(10, 40, 108, 48);
+                ctx.fillStyle = '#000000';
+                ctx.font = "bold 16px Courier New";
+                ctx.fillText("ONLINE", 34, 70);
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            return texture;
+        }
+
+        // --- INITIALIZE GRAPHICS AND SCENE ---
+        function init() {
+            if (typeof THREE === 'undefined') return;
+
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x020202, 0.045);
+
+            camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 100);
+            scene.add(camera);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // Create textures now that THREE is guaranteed loaded
+            wallTexture = createProceduralTexture('wall');
+            floorTexture = createProceduralTexture('floor');
+
+            // Slightly brighter ambient base so users can identify corridors even with flashlights toggled off
+            ambientLight = new THREE.AmbientLight(0x0d140d, 0.45);
+            scene.add(ambientLight);
+
+            emergencyLight = new THREE.PointLight(0xff3300, 0.0, 30);
+            emergencyLight.position.set(MAP_DIM * CELL_SIZE / 2, 5, MAP_DIM * CELL_SIZE / 2);
+            scene.add(emergencyLight);
+
+            // Spotlight Flashlight configuration (Wider cone angle for better visibility)
+            flashlight = new THREE.SpotLight(0xfffdf0, 12.0, 35, Math.PI / 3.5, 0.5, 0.9);
+            flashlight.castShadow = true;
+            flashlight.shadow.mapSize.width = 1024;
+            flashlight.shadow.mapSize.height = 1024;
+            flashlight.shadow.camera.near = 0.5;
+            flashlight.shadow.camera.far = 40;
+            camera.add(flashlight);
+            camera.add(flashlight.target);
+            flashlight.target.position.set(0, 0, -1);
+
+            buildFacility();
+            setupPointerLock();
+
+            // Event Listeners
+            window.addEventListener('resize', onWindowResize);
+            window.addEventListener('keydown', onKeyDown);
+            window.addEventListener('keyup', onKeyUp);
+            window.addEventListener('click', toggleFlashlight);
+        }
+
+        // --- CONSTRUCT FACILITY 3D GEOMETRY ---
+        function buildFacility() {
+            MAP = generateProceduralMap(MAP_DIM);
+
+            const wallGeo = new THREE.BoxGeometry(CELL_SIZE, 6, CELL_SIZE);
+            const wallMat = new THREE.MeshStandardMaterial({ map: wallTexture, roughness: 0.9 });
+
+            const floorGeo = new THREE.PlaneGeometry(MAP_DIM * CELL_SIZE, MAP_DIM * CELL_SIZE);
+            const floorMat = new THREE.MeshStandardMaterial({ map: floorTexture, roughness: 0.8 });
+            
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.set((MAP_DIM * CELL_SIZE) / 2 - CELL_SIZE / 2, 0, (MAP_DIM * CELL_SIZE) / 2 - CELL_SIZE / 2);
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            const ceilingMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 });
+            const ceiling = new THREE.Mesh(floorGeo, ceilingMat);
+            ceiling.rotation.x = Math.PI / 2;
+            ceiling.position.set((MAP_DIM * CELL_SIZE) / 2 - CELL_SIZE / 2, 6, (MAP_DIM * CELL_SIZE) / 2 - CELL_SIZE / 2);
+            scene.add(ceiling);
+
+            for (let r = 0; r < MAP_DIM; r++) {
+                for (let c = 0; c < MAP_DIM; c++) {
+                    const type = MAP[r][c];
+                    const x = c * CELL_SIZE;
+                    const z = r * CELL_SIZE;
+
+                    if (type === 1) {
+                        const wall = new THREE.Mesh(wallGeo, wallMat);
+                        wall.position.set(x, 3, z);
+                        wall.castShadow = true;
+                        wall.receiveShadow = true;
+                        scene.add(wall);
+                        wallMeshes.push(wall);
+                    } 
+                    else if (type === 2) {
+                        camera.position.set(x, playerHeight, z);
+                    } 
+                    else if (type === 3) {
+                        const doorGeo = new THREE.BoxGeometry(CELL_SIZE, 5, 1.5);
+                        const doorMat = new THREE.MeshStandardMaterial({ color: 0x990000, roughness: 0.7 });
+                        const door = new THREE.Mesh(doorGeo, doorMat);
+                        door.position.set(x, 2.5, z);
+                        scene.add(door);
+                        
+                        interactables.push({
+                            type: 'exit',
+                            mesh: door,
+                            gridX: c,
+                            gridZ: r,
+                            pos: new THREE.Vector3(x, 2.5, z)
+                        });
+                        wallMeshes.push(door);
+                    }
+                    else if (type >= 4 && type <= 6) {
+                        const termGeo = new THREE.BoxGeometry(2, 3.5, 2);
+                        const termMat = new THREE.MeshStandardMaterial({ 
+                            map: createProceduralTexture('terminal_inactive'), 
+                            roughness: 0.5 
+                        });
+                        const term = new THREE.Mesh(termGeo, termMat);
+                        term.position.set(x, 1.75, z);
+                        scene.add(term);
+
+                        interactables.push({
+                            type: 'terminal',
+                            id: type,
+                            mesh: term,
+                            gridX: c,
+                            gridZ: r,
+                            pos: new THREE.Vector3(x, 1.75, z),
+                            completed: false
+                        });
+                        wallMeshes.push(term);
+                        patrolNodes.push(new THREE.Vector3(x, 0.5, z));
+                    }
+                }
+            }
+
+            createEntity();
+        }
+
+        function createEntity() {
+            const entityGroup = new THREE.Group();
+
+            const coreGeo = new THREE.SphereGeometry(0.8, 16, 16);
+            const coreMat = new THREE.MeshBasicMaterial({ color: 0x11ffcc });
+            const core = new THREE.Mesh(coreGeo, coreMat);
+            entityGroup.add(core);
+
+            const ringGeo = new THREE.TorusGeometry(1.2, 0.1, 8, 24);
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0x050505 });
+            
+            const ring1 = new THREE.Mesh(ringGeo, ringMat);
+            ring1.rotation.x = Math.PI / 2;
+            entityGroup.add(ring1);
+
+            const ring2 = new THREE.Mesh(ringGeo, ringMat);
+            ring2.rotation.y = Math.PI / 2;
+            entityGroup.add(ring2);
+
+            const biolumLight = new THREE.PointLight(0x00ffdd, 4.0, 15);
+            entityGroup.add(biolumLight);
+
+            entityGroup.position.copy(patrolNodes[patrolNodes.length - 1] || new THREE.Vector3(MAP_DIM * CELL_SIZE / 2, 2, MAP_DIM * CELL_SIZE / 2));
+            scene.add(entityGroup);
+
+            enemy = {
+                mesh: entityGroup,
+                core: core,
+                light: biolumLight
+            };
+        }
+
+        function setupPointerLock() {
+            const startBtn = document.getElementById('start-button');
+            const startScreen = document.getElementById('start-screen');
+            const hud = document.getElementById('hud');
+
+            startBtn.addEventListener('click', () => {
+                document.body.requestPointerLock();
+            });
+
+            document.addEventListener('pointerlockchange', () => {
+                if (document.pointerLockElement === document.body) {
+                    startScreen.classList.add('hidden');
+                    hud.classList.remove('hidden');
+                    gameActive = true;
+                } else {
+                    gameActive = false;
+                    startScreen.classList.remove('hidden');
+                    hud.classList.add('hidden');
+                }
+            });
+
+            document.addEventListener('mousemove', (e) => {
+                if (!gameActive) return;
+
+                yaw -= e.movementX * 0.0025;
+                pitch -= e.movementY * 0.0025;
+
+                pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, pitch));
+            });
+        }
+
+        function onWindowResize() {
+            if (!camera || !renderer) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function onKeyDown(e) {
+            if (e.key.toLowerCase() in keys) keys[e.key.toLowerCase()] = true;
+            if (e.key in keys) keys[e.key] = true;
+            if (e.key.toLowerCase() === 'f') toggleFlashlight();
+        }
+
+        function onKeyUp(e) {
+            if (e.key.toLowerCase() in keys) keys[e.key.toLowerCase()] = false;
+            if (e.key in keys) keys[e.key] = false;
+        }
+
+        function toggleFlashlight() {
+            if (!gameActive) return;
+            flashlightOn = !flashlightOn;
+            flashlight.intensity = flashlightOn ? 12.0 : 0.0;
+            document.getElementById('flashlight-status').innerText = `FLASHLIGHT STATE: ${flashlightOn ? 'ON' : 'OFF'} [F]`;
+        }
+
+        function handleCollisions(targetPos) {
+            const testX = targetPos.x;
+            const testZ = targetPos.z;
+
+            for (let i = 0; i < wallMeshes.length; i++) {
+                const w = wallMeshes[i];
+                let boundsWidth = CELL_SIZE / 2;
+                let boundsDepth = CELL_SIZE / 2;
+
+                if (w.geometry.type === "BoxGeometry") {
+                    boundsWidth = w.geometry.parameters.width / 2;
+                    boundsDepth = w.geometry.parameters.depth / 2;
+                }
+
+                const closestX = Math.max(w.position.x - boundsWidth, Math.min(testX, w.position.x + boundsWidth));
+                const closestZ = Math.max(w.position.z - boundsDepth, Math.min(testZ, w.position.z + boundsDepth));
+
+                const distX = testX - closestX;
+                const distZ = testZ - closestZ;
+                const distanceSquared = (distX * distX) + (distZ * distZ);
+
+                if (distanceSquared < (playerRadius * playerRadius)) {
+                    const dist = Math.sqrt(distanceSquared);
+                    const overlap = playerRadius - dist;
+
+                    const pushDirX = dist > 0 ? distX / dist : 1;
+                    const pushDirZ = dist > 0 ? distZ / dist : 0;
+
+                    targetPos.x += pushDirX * overlap;
+                    targetPos.z += pushDirZ * overlap;
+                }
+            }
+        }
+
+        function hasLineOfSight(fromVec, toVec) {
+            const start = new THREE.Vector3(fromVec.x, 2, fromVec.z);
+            const end = new THREE.Vector3(toVec.x, 2, toVec.z);
+            const direction = new THREE.Vector3().subVectors(end, start);
+            const distance = direction.length();
+            direction.normalize();
+
+            const raycaster = new THREE.Raycaster(start, direction, 0, distance);
+            const intersects = raycaster.intersectObjects(wallMeshes);
+            
+            return intersects.length === 0;
+        }
+
+        function triggerGameOver() {
+            gameActive = false;
+            document.exitPointerLock();
+            document.getElementById('gameover-screen').classList.remove('hidden');
+            document.getElementById('hud').classList.add('hidden');
+        }
+
+        function triggerWin() {
+            gameActive = false;
+            document.exitPointerLock();
+            document.getElementById('win-screen').classList.remove('hidden');
+            document.getElementById('hud').classList.add('hidden');
+        }
+
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (typeof THREE === 'undefined') return;
+
+            // Continually render start-screens even before locking inputs
+            if (!gameActive) {
+                if (renderer && scene && camera) {
+                    renderer.render(scene, camera);
+                }
+                return;
+            }
+
+            const delta = clock.getDelta();
+
+            // Emergency alarm pulse effect
+            emergencyLight.intensity = Math.sin(clock.getElapsedTime() * 2) * 1.5 + 1.5;
+
+            // Apply camera rotations continuously so view isn't locked strictly in mouse move boundaries
+            camera.rotation.order = "YXZ";
+            camera.rotation.set(pitch, yaw, 0);
+
+            // Force flashlight target update to follow camera space world coordinates correctly
+            if (flashlight && flashlight.target) {
+                flashlight.target.updateMatrixWorld(true);
+            }
+
+            // INCENTIVE CALCULATION: Adjust player speed based on Flashlight State (Stealth Mode)
+            let currentSpeed = playerSpeed;
+            const stealthIndicator = document.getElementById('stealth-indicator');
+            if (!flashlightOn) {
+                currentSpeed = playerSpeed * 1.45; // Move 45% faster in the dark! (11.6 speed units)
+                stealthIndicator.innerText = "STEALTH SPEED BOOST: ACTIVE (+45%)";
+                stealthIndicator.style.color = "#00ff66";
+            } else {
+                currentSpeed = playerSpeed; // Standard speed (8.0 speed units)
+                stealthIndicator.innerText = "STEALTH SPEED BOOST: INACTIVE";
+                stealthIndicator.style.color = "#ffaa00";
+            }
+
+            // Player Movement
+            let moveX = 0;
+            let moveZ = 0;
+
+            if (keys.w || keys.ArrowUp) moveZ -= 1;
+            if (keys.s || keys.ArrowDown) moveZ += 1;
+            if (keys.a || keys.ArrowLeft) moveX -= 1;
+            if (keys.d || keys.ArrowRight) moveX += 1;
+
+            const dir = new THREE.Vector3(moveX, 0, moveZ).normalize();
+            
+            const forward = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).normalize();
+            const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).normalize();
+
+            const velocity = new THREE.Vector3()
+                .addScaledVector(forward, -dir.z)
+                .addScaledVector(right, dir.x)
+                .normalize()
+                .multiplyScalar(currentSpeed * delta);
+
+            const nextPos = camera.position.clone().add(velocity);
+            nextPos.y = playerHeight;
+
+            handleCollisions(nextPos);
+            camera.position.copy(nextPos);
+
+            // Bobbing effect scales with current movement speed
+            if (moveX !== 0 || moveZ !== 0) {
+                const bobFrequency = !flashlightOn ? 15 : 12;
+                camera.position.y = playerHeight + Math.sin(clock.getElapsedTime() * bobFrequency) * 0.12;
+            }
+
+            // Objective scanner
+            let closeToInteractable = false;
+            let promptShown = false;
+
+            for (let i = 0; i < interactables.length; i++) {
+                const inter = interactables[i];
+                const dist = camera.position.distanceTo(inter.pos);
+
+                if (dist < 4.5) {
+                    closeToInteractable = true;
+                    if (inter.type === 'terminal' && !finishedTerminals.has(inter.id)) {
+                        document.getElementById('interact-prompt').style.display = 'block';
+                        document.getElementById('interact-text').innerText = "HOLD [E] TO REBOOT SECTOR GRID";
+                        promptShown = true;
+                        activeTerminal = inter;
+                    } 
+                    else if (inter.type === 'exit') {
+                        document.getElementById('interact-prompt').style.display = 'block';
+                        promptShown = true;
+                        if (terminalsRebooted < 3) {
+                            document.getElementById('interact-text').innerText = "DOOR SEALED: RESTORE ALL SECTOR TERMINALS FIRST";
+                            document.getElementById('progress-bar-container').style.display = 'none';
+                        } else {
+                            document.getElementById('interact-text').innerText = "PRESS [E] TO ESCAPE PRESSURIZATION ARCH";
+                            document.getElementById('progress-bar-container').style.display = 'none';
+                            
+                            if (keys.e) {
+                                triggerWin();
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (!closeToInteractable) {
+                document.getElementById('interact-prompt').style.display = 'none';
+                activeTerminal = null;
+                rebootProgress = 0;
+            }
+
+            if (activeTerminal && keys.e) {
+                document.getElementById('progress-bar-container').style.display = 'block';
+                rebootProgress += 30 * delta; 
+                if (rebootProgress > 100) rebootProgress = 100;
+
+                document.getElementById('progress-bar').style.width = `${rebootProgress}%`;
+
+                if (rebootProgress >= 100) {
+                    finishedTerminals.add(activeTerminal.id);
+                    terminalsRebooted = finishedTerminals.size;
+                    
+                    activeTerminal.mesh.material.map = createProceduralTexture('terminal_active');
+                    activeTerminal.mesh.material.needsUpdate = true;
+
+                    document.getElementById('terminal-count').innerText = `TERMINALS REBOOTED: ${terminalsRebooted} / 3`;
+                    document.getElementById('interact-prompt').style.display = 'none';
+                    activeTerminal = null;
+                    rebootProgress = 0;
+
+                    if (terminalsRebooted === 3) {
+                        const exitObj = interactables.find(item => item.type === 'exit');
+                        if (exitObj) {
+                            wallMeshes = wallMeshes.filter(m => m !== exitObj.mesh);
+                            exitObj.mesh.position.y += 10.0;
+                        }
+                    }
+                }
+            } else if (activeTerminal && !keys.e) {
+                rebootProgress = 0;
+                document.getElementById('progress-bar').style.width = `0%`;
+            }
+
+            // Entity AI tracking
+            const enemyDistance = enemy.mesh.position.distanceTo(camera.position);
+            const playerVisible = flashlightOn && hasLineOfSight(enemy.mesh.position, camera.position);
+            
+            // INCENTIVE CALCULATION: Reduced acoustic footprint in the dark (stealth feet)
+            const hearingDetectionRange = !flashlightOn ? 4.0 : 16.0;
+            const playerAudible = (moveX !== 0 || moveZ !== 0) && enemyDistance < hearingDetectionRange;
+
+            if (playerVisible || playerAudible) {
+                enemyState = 'HUNT';
+                enemyTarget.copy(camera.position);
+            } else if (enemyState === 'HUNT' && enemyDistance < 3.0) {
+                enemyState = 'PATROL';
+            }
+
+            if (enemyState === 'HUNT') {
+                const step = enemySpeed * delta;
+                const huntDir = new THREE.Vector3().subVectors(enemyTarget, enemy.mesh.position).normalize();
+                
+                enemy.mesh.position.addScaledVector(huntDir, step);
+                enemy.mesh.position.y = 1.8 + Math.sin(clock.getElapsedTime() * 6) * 0.4;
+            } else {
+                if (patrolNodes.length > 0) {
+                    const targetNode = patrolNodes[enemyPatrolNode];
+                    const distToNode = enemy.mesh.position.distanceTo(targetNode);
+
+                    if (distToNode < 1.0) {
+                        enemyPatrolNode = (enemyPatrolNode + 1) % patrolNodes.length;
+                    }
+
+                    const step = (enemySpeed * 0.5) * delta;
+                    const patrolDir = new THREE.Vector3().subVectors(targetNode, enemy.mesh.position).normalize();
+                    enemy.mesh.position.addScaledVector(patrolDir, step);
+                    enemy.mesh.position.y = 1.8 + Math.sin(clock.getElapsedTime() * 3) * 0.2;
+                }
+            }
+
+            if (enemyDistance < 20.0) {
+                document.getElementById('threat-indicator').style.display = 'block';
+                if (enemyState === 'HUNT') {
+                    const shakeIntensity = Math.max(0, (20 - enemyDistance) * 0.005);
+                    camera.position.x += (Math.random() - 0.5) * shakeIntensity;
+                    camera.position.z += (Math.random() - 0.5) * shakeIntensity;
+                }
+                
+                // INCENTIVE CALCULATION: Slower/calmer heartrate spike under stress when in complete darkness (calm nerves)
+                const heartRateFactor = !flashlightOn ? 3 : 6;
+                heartRate = Math.floor(72 + (20 - enemyDistance) * heartRateFactor);
+                document.getElementById('heartrate').innerText = heartRate;
+            } else {
+                document.getElementById('threat-indicator').style.display = 'none';
+                // INCENTIVE CALCULATION: Lower resting heart rate when navigating in stealth
+                document.getElementById('heartrate').innerText = !flashlightOn ? 60 : 72;
+            }
+
+            if (enemyDistance < 1.8) {
+                triggerGameOver();
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        init();
+        animate();
+    </script>
+</body>
+</html>

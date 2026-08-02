@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { font-family: sans-serif; background: #1e1e1e; color: #fff; padding: 20px; }
+        #box { border: 2px dashed #00ffcc; background: rgba(0,255,204,0.05); position: relative; margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <label>Width: <input type="number" id="w" value="1280" oninput="resize()"></label>
+    <label>Height: <input type="number" id="h" value="720" oninput="resize()"></label>
+    <div id="box"></div>
+    <script>
+        function resize() {
+            let b = document.getElementById('box');
+            b.style.width = document.getElementById('w').value + 'px';
+            b.style.height = document.getElementById('h').value + 'px';
+        }
+        resize();
+    </script>
+</body>
+</html>
